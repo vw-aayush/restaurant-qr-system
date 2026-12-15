@@ -1,0 +1,67 @@
+/* ---------- Status badges (admin, kitchen, tracking) ---------- */
+.status-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; letter-spacing: .2px; white-space: nowrap;
+    background: #eef1f6; color: #55617a;
+}
+.status-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.status-badge.pending   { background: #fff4de; color: #b86e00; }
+.status-badge.preparing { background: #e6efff; color: #2457d6; }
+.status-badge.ready     { background: #e3f7ee; color: #14845c; }
+.status-badge.completed { background: #eef1f6; color: #5d6a82; }
+.status-badge.cancelled { background: #fdeaea; color: #c43d3d; }
+
+/* ---------- Buttons ---------- */
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 10px 16px; border-radius: 10px; border: 1px solid transparent;
+    font-size: 12.5px; font-weight: 700; cursor: pointer; transition: all .18s; white-space: nowrap;
+}
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.btn-primary { background: var(--brand, #5b5ce2); color: #fff; box-shadow: 0 6px 14px #5b5ce22e; }
+.btn-primary:hover:not(:disabled) { background: var(--brand-dark, #4546c7); transform: translateY(-1px); }
+.btn-ghost { background: #fff; color: #5a6680; border-color: var(--line, #e9edf4); }
+.btn-ghost:hover:not(:disabled) { border-color: #d3d6f8; color: var(--brand, #5b5ce2); background: #fafaff; }
+.btn-danger { background: #dc5656; color: #fff; }
+.btn-danger:hover:not(:disabled) { background: #c64545; }
+.btn-success { background: #15966a; color: #fff; }
+.btn-success:hover:not(:disabled) { background: #107e59; }
+.btn-sm { padding: 7px 12px; font-size: 11.5px; border-radius: 8px; }
+
+/* ---------- Modal ---------- */
+.modal-overlay {
+    position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 18px;
+    background: rgba(18, 24, 43, .55); backdrop-filter: blur(3px); animation: fadeIn .15s ease;
+}
+.modal-box {
+    width: 100%; max-width: 480px; max-height: 92vh; overflow: auto;
+    background: #fff; border-radius: 18px; padding: 26px;
+    box-shadow: 0 30px 70px rgba(10, 16, 36, .35); animation: popIn .18s ease; color: var(--ink, #172033);
+}
+.modal-small { max-width: 400px; }
+.modal-box h3 { margin: 0 0 8px; font: 800 18px 'Plus Jakarta Sans', sans-serif; letter-spacing: -.3px; }
+.modal-box > p { margin: 0 0 20px; color: #6b7690; font-size: 13.5px; line-height: 1.55; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+.modal-field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 15px; }
+.modal-field label { font-size: 12px; font-weight: 700; color: #4b566e; }
+.modal-field input, .modal-field select {
+    padding: 11px 13px; border: 1px solid #dde2ec; border-radius: 10px; font-size: 13.5px; outline: none; background: #fff;
+}
+.modal-field input:focus, .modal-field select:focus { border-color: var(--brand, #5b5ce2); box-shadow: 0 0 0 3px #5b5ce21f; }
+.modal-check { display: flex; align-items: center; gap: 9px; font-size: 13px; margin-bottom: 18px; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes popIn { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* ---------- Prep time picker ---------- */
+.prep-picker { display: flex; flex-direction: column; gap: 12px; }
+.prep-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+    padding: 8px 13px; border-radius: 999px; border: 1px solid #dde2ec; background: #fff;
+    font-size: 12.5px; font-weight: 700; color: #53607a; cursor: pointer; transition: all .15s;
+}
+.chip:hover { border-color: var(--brand, #5b5ce2); color: var(--brand, #5b5ce2); }
+.chip.selected { background: var(--brand, #5b5ce2); border-color: var(--brand, #5b5ce2); color: #fff; }
+.prep-custom { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; color: #4b566e; }
+.prep-custom input { width: 90px; padding: 8px 10px; border: 1px solid #dde2ec; border-radius: 8px; font-size: 13px; }
+.prep-picker.compact .chip { padding: 6px 10px; font-size: 12px; }

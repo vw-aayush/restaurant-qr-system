@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\RestaurantTable;
+use App\Models\FoodItem;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class CustomerOrderController extends Controller
+{
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'table_token' => 'required|string|exists:restaurant_tables,qr_token',
+
+            'customer_name' => 'required|string|max:255',
+
+            'customer_phone' => 'required|string|max:15',
+
+            'items' => 'required|array|min:1',
+
+            'items.*.food_item_id' => [
+                'required',
+                'integer',
+                'distinct',
+                'exists:food_items,id'
+            ],
+
+            'items.*.quantity' => 'required|integer|min:1|max:50',
+        ]);
+
+        $table = RestaurantTable::where(
+            'qr_token',
+            $validated['table_token']
+        )->where('status', true)->first();
+
+        if (!$table) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid or inactive table QR code.'
+            ], 422);
+        }
+
+        $foodIds = collect($validated['items'])
+            ->pluck('food_item_id');
+
+        $foodItems = FoodItem::whereIn('id', $foodIds)
+            ->where('is_available', true)
+            ->get()
+            ->keyBy('id');
+
+        if ($foodItems->count() !== $foodIds->count()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'One or more food items are unavailable.'
+            ], 422);
+        }
+
+        $order = DB::transaction(function () use (
+            $validated,
+            $table,
+            $foodItems
+        ) {
+            $total = 0;
+
+            foreach ($validated['items'] as $requestedItem) {
+                $food = $foodItems->get(
+                    $requestedItem['food_item_id']
+                );
+
+                $total += (float) $food->price
+                    * $requestedItem['quantity'];
+            }
+
+            $order = Order::create([
+                'table_id' => $table->id,
+                'customer_name' => $validated['customer_name'],
+                'customer_phone' => $validated['customer_phone'],
+                'total_amount' => $total,
+                'status' => 'pending',
+            ]);
+
+            foreach ($validated['items'] as $requestedItem) {
+                $food = $foodItems->get(
+                    $requestedItem['food_item_id']
+                );
+
+                $quantity = $requestedItem['quantity'];
+                $price = (float) $food->price;
+
+                OrderItem::create([
+                    'order_id' => $order->id,
+                    'food_item_id' => $food->id,
+                    'item_name' => $food->name,
+                    'price' => $price,
+                    'quantity' => $quantity,
+                    'subtotal' => $price * $quantity,
+                ]);
+            }
+
+            return $order;
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Order placed successfully!',
+            'data' => $order->load('items', 'restaurantTable')
+        ], 201);
+    }
+
+    public function show($id)
+{
+    $order = \App\Models\Order::with([
+        'items',
+        'restaurantTable'
+    ])->findOrFail($id);
+
+    return response()->json([
+        'success' => true,
+        'data' => $order
+    ]);
+}
+}

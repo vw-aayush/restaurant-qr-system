@@ -1,0 +1,750 @@
+
+/* =========================================
+   RESTROQR NAVBAR
+========================================= */
+
+.top-navbar {
+    position: relative;
+    z-index: 30;
+
+    min-height: 82px;
+    width: 100%;
+
+    background: #ffffff;
+    padding: 15px 36px;
+
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+
+    border-bottom: 1px solid #e9edf4;
+    flex-shrink: 0;
+}
+
+.navbar-heading {
+    min-width: 0;
+}
+
+.navbar-heading h2 {
+    margin: 0;
+    color: #172033;
+
+    font-family: "Plus Jakarta Sans", sans-serif;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -.3px;
+}
+
+.navbar-heading p {
+    margin: 5px 0 0;
+    color: #8791a5;
+    font-size: 12px;
+}
+
+.navbar-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 18px;
+}
+
+/* =========================================
+   SEARCH
+========================================= */
+
+.navbar-search-container {
+    position: relative;
+    width: 210px;
+}
+
+.navbar-search {
+    height: 40px;
+    width: 100%;
+
+    display: flex;
+    align-items: center;
+    gap: 9px;
+
+    background: #f6f7fb;
+    border: 1px solid #eef0f5;
+
+    padding: 0 11px;
+    border-radius: 10px;
+
+    color: #98a1b2;
+
+    transition: border-color .2s, box-shadow .2s;
+}
+
+.navbar-search:focus-within {
+    background: #ffffff;
+    border-color: #7778e8;
+    box-shadow: 0 0 0 3px rgba(91, 92, 226, .09);
+}
+
+.navbar-search input {
+    border: 0;
+    outline: 0;
+    background: transparent;
+
+    width: 100%;
+    min-width: 0;
+
+    font-size: 12px;
+    color: #172033;
+}
+
+.navbar-search input::placeholder {
+    color: #a0a8b8;
+}
+
+.navbar-search input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.navbar-search kbd {
+    padding: 3px 5px;
+    white-space: nowrap;
+
+    border: 1px solid #e3e6ee;
+    border-radius: 5px;
+
+    color: #9aa3b3;
+    background: #ffffff;
+    font: 10px "DM Sans", sans-serif;
+}
+
+.navbar-search-clear {
+    display: grid;
+    place-items: center;
+
+    width: 23px;
+    height: 23px;
+    flex-shrink: 0;
+
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+
+    color: #8791a5;
+    cursor: pointer;
+}
+
+.navbar-search-clear:hover {
+    background: #eeeeff;
+    color: #5b5ce2;
+}
+
+/* =========================================
+   COMMON DROPDOWN
+========================================= */
+
+.navbar-dropdown-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.navbar-dropdown {
+    position: absolute;
+    top: calc(100% + 14px);
+    right: 0;
+
+    width: 310px;
+    max-width: calc(100vw - 24px);
+
+    background: #ffffff;
+    border: 1px solid #e9edf4;
+    border-radius: 13px;
+
+    box-shadow: 0 15px 45px rgba(20, 30, 55, .14);
+
+    overflow: hidden;
+    z-index: 100;
+    animation: navbarDropdownEnter .16s ease-out;
+}
+
+@keyframes navbarDropdownEnter {
+    from {
+        opacity: 0;
+        transform: translateY(-5px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.dropdown-heading {
+    min-height: 43px;
+    padding: 13px 15px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    border-bottom: 1px solid #eef0f5;
+}
+
+.dropdown-heading span {
+    color: #8791a5;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.dropdown-heading small {
+    color: #8791a5;
+    font-size: 10px;
+}
+
+/* =========================================
+   SEARCH RESULTS
+========================================= */
+
+.search-dropdown {
+    left: 0;
+    right: auto;
+    width: 320px;
+    max-height: 380px;
+    overflow-y: auto;
+}
+
+.search-result {
+    width: 100%;
+    padding: 11px 14px;
+
+    display: flex;
+    align-items: center;
+    gap: 11px;
+
+    border: 0;
+    border-bottom: 1px solid #f2f3f7;
+    background: #ffffff;
+
+    text-align: left;
+    cursor: pointer;
+
+    transition: background .18s;
+}
+
+.search-result:hover {
+    background: #f7f7ff;
+}
+
+.search-result-icon {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+
+    display: grid;
+    place-items: center;
+
+    color: #5b5ce2;
+    background: #eeeeff;
+    border-radius: 9px;
+}
+
+.search-result strong {
+    display: block;
+    color: #273149;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.search-result small {
+    display: block;
+    margin-top: 4px;
+    color: #929bb0;
+    font-size: 10px;
+}
+
+.dropdown-empty {
+    min-height: 125px;
+    padding: 22px 15px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+
+    color: #a0a8b8;
+    text-align: center;
+}
+
+.dropdown-empty svg {
+    color: #a4a5e9;
+}
+
+.dropdown-empty p {
+    margin: 0;
+    font-size: 12px;
+}
+
+/* =========================================
+   NOTIFICATION BUTTON
+========================================= */
+
+.icon-button {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+
+    display: grid;
+    place-items: center;
+
+    background: #ffffff;
+    border: 1px solid #e9edf4;
+    border-radius: 11px;
+
+    color: #69748a;
+    position: relative;
+    cursor: pointer;
+
+    transition: all .2s;
+}
+
+.icon-button:hover,
+.icon-button.selected {
+    background: #f5f6ff;
+    border-color: #dedfff;
+    color: #5b5ce2;
+}
+
+.notification-dot {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+
+    width: 7px;
+    height: 7px;
+
+    border-radius: 50%;
+    background: #e56a6a;
+    border: 1px solid #ffffff;
+}
+
+.notification-count {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 20px;
+    background: #e45d65;
+    color: #ffffff;
+
+    font-size: 9px;
+    font-weight: 800;
+
+    border: 2px solid #ffffff;
+}
+
+/* =========================================
+   NOTIFICATION DROPDOWN
+========================================= */
+
+.notification-dropdown {
+    width: 320px;
+}
+
+.notification-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 16px;
+
+    border-bottom: 1px solid #eef0f5;
+    color: #5b5ce2;
+}
+
+.notification-header strong {
+    display: block;
+    color: #273149;
+    font-size: 13px;
+}
+
+.notification-header span {
+    display: block;
+    margin-top: 4px;
+    color: #8791a5;
+    font-size: 10px;
+}
+
+.notification-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    padding: 17px 15px;
+    background: #ffffff;
+}
+
+.notification-icon {
+    width: 37px;
+    height: 37px;
+    flex-shrink: 0;
+
+    display: grid;
+    place-items: center;
+
+    border-radius: 10px;
+    background: #eeeeff;
+    color: #5b5ce2;
+}
+
+.notification-item strong {
+    display: block;
+    color: #273149;
+    font-size: 12px;
+}
+
+.notification-item p {
+    margin: 5px 0 9px;
+    color: #8791a5;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.notification-item button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+
+    color: #5b5ce2;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.notification-item button:hover {
+    text-decoration: underline;
+}
+
+.notification-footer {
+    width: 100%;
+    padding: 12px;
+
+    border: 0;
+    border-top: 1px solid #eef0f5;
+    background: #fafaff;
+
+    color: #5b5ce2;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.notification-footer:hover {
+    background: #f0f0ff;
+}
+
+/* =========================================
+   PROFILE
+========================================= */
+
+.admin-profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    padding: 0 0 0 17px;
+    border: 0;
+    border-left: 1px solid #e9edf4;
+
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.admin-profile > svg {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    color: #5b5ce2;
+}
+
+.profile-details strong {
+    display: block;
+    color: #172033;
+    font-size: 12px;
+    font-weight: 800;
+    max-width: 145px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.profile-details span {
+    display: block;
+    margin-top: 4px;
+    color: #8791a5;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.profile-chevron {
+    color: #9aa3b3;
+    transition: transform .2s;
+}
+
+.profile-chevron.rotated {
+    transform: rotate(180deg);
+}
+
+/* =========================================
+   PROFILE DROPDOWN
+========================================= */
+
+.profile-dropdown {
+    width: 255px;
+}
+
+.profile-dropdown-header {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+
+    padding: 17px 15px;
+
+    border-bottom: 1px solid #eef0f5;
+}
+
+.profile-dropdown-header > svg {
+    flex-shrink: 0;
+    color: #5b5ce2;
+}
+
+.profile-dropdown-header strong {
+    display: block;
+    max-width: 165px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    color: #273149;
+    font-size: 12px;
+}
+
+.profile-dropdown-header span {
+    display: block;
+    max-width: 165px;
+    margin-top: 4px;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    color: #8791a5;
+    font-size: 10px;
+}
+
+.profile-dropdown-header small {
+    display: block;
+    margin-top: 4px;
+    color: #5b5ce2;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.profile-menu {
+    padding: 7px;
+}
+
+.profile-menu button,
+.profile-logout button {
+    width: 100%;
+    min-height: 41px;
+
+    display: flex;
+    align-items: center;
+    gap: 11px;
+
+    padding: 0 10px;
+
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+
+    color: #59657a;
+    font-size: 12px;
+    font-weight: 600;
+
+    text-align: left;
+    cursor: pointer;
+    transition: all .18s;
+}
+
+.profile-menu button:hover {
+    color: #5b5ce2;
+    background: #f3f3ff;
+}
+
+.profile-logout {
+    padding: 7px;
+    border-top: 1px solid #eef0f5;
+}
+
+.profile-logout button {
+    color: #d6535b;
+}
+
+.profile-logout button:hover {
+    background: #fff1f1;
+}
+
+.profile-logout button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 1000px) {
+    .top-navbar {
+        padding: 15px 24px;
+    }
+
+    .navbar-search-container {
+        width: 180px;
+    }
+
+    .navbar-right {
+        gap: 12px;
+    }
+}
+
+@media (max-width: 700px) {
+    .top-navbar {
+        min-height: 74px;
+        padding: 12px 14px 12px 68px;
+        gap: 8px;
+    }
+
+    .navbar-heading h2 {
+        font-size: 14px;
+    }
+
+    .navbar-heading p {
+        font-size: 10px;
+    }
+
+    .navbar-right {
+        gap: 9px;
+    }
+
+    .navbar-search-container {
+        width: 40px;
+    }
+
+    .navbar-search {
+        width: 40px;
+        padding: 0;
+        justify-content: center;
+        background: #ffffff;
+    }
+
+    .navbar-search:focus-within {
+        position: absolute;
+        top: 50%;
+        right: 125px;
+        transform: translateY(-50%);
+        width: min(220px, calc(100vw - 155px));
+        padding: 0 10px;
+        z-index: 110;
+    }
+
+    .navbar-search input {
+        width: 0;
+        opacity: 0;
+    }
+
+    .navbar-search:focus-within input {
+        width: 100%;
+        opacity: 1;
+    }
+
+    .navbar-search kbd {
+        display: none;
+    }
+
+    .admin-profile {
+        padding-left: 9px;
+        gap: 5px;
+    }
+
+    .admin-profile > svg {
+        width: 31px;
+        height: 31px;
+    }
+
+    .profile-details {
+        display: none;
+    }
+
+    .profile-chevron {
+        display: none;
+    }
+
+    .navbar-dropdown {
+        right: 0;
+    }
+
+    .search-dropdown {
+        position: fixed;
+        top: 70px;
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-width: none;
+    }
+}
+
+@media (max-width: 420px) {
+    .top-navbar {
+        padding-right: 10px;
+        gap: 5px;
+    }
+
+    .navbar-heading h2 {
+        font-size: 13px;
+    }
+
+    .navbar-heading p {
+        max-width: 125px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .navbar-right {
+        gap: 6px;
+    }
+
+    .icon-button {
+        width: 36px;
+        height: 36px;
+    }
+
+    .admin-profile {
+        padding-left: 7px;
+    }
+
+    .notification-dropdown,
+    .profile-dropdown {
+        width: min(300px, calc(100vw - 20px));
+    }
+}

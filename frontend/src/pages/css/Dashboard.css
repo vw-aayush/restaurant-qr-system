@@ -1,0 +1,28 @@
+.db-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-bottom: 24px; }
+.db-stats .stat-icon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; flex: 0 0 48px; }
+.db-stats .stat-card h2 { font-size: 22px; }
+.db-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; margin-bottom: 24px; }
+.db-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; align-items: end; height: 220px; }
+.db-bar { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; }
+.db-bar-val { font-size: 10px; font-weight: 700; color: #7d879b; height: 14px; white-space: nowrap; }
+.db-bar-track { flex: 1; width: 100%; max-width: 46px; display: flex; align-items: flex-end; background: #f3f4fb; border-radius: 10px; overflow: hidden; }
+.db-bar-fill { width: 100%; min-height: 3px; border-radius: 10px; background: linear-gradient(180deg, #7778ff, #5052d3); transition: height .5s ease; }
+.db-bar small { color: #98a1b2; font-size: 11px; font-weight: 600; }
+.db-top { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 15px; }
+.db-top li { display: flex; align-items: center; gap: 12px; }
+.db-top li > div { flex: 1; min-width: 0; }
+.db-top strong { font-size: 13px; display: block; margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-top b { font: 800 14px 'Plus Jakarta Sans', sans-serif; color: var(--brand); }
+.db-rank { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: #eeeeff; color: var(--brand); font-size: 12px; font-weight: 800; flex: 0 0 26px; }
+.db-meter { height: 6px; border-radius: 6px; background: #f0f1f8; overflow: hidden; }
+.db-meter i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #7778ff, #5052d3); }
+.db-link { display: inline-flex; align-items: center; gap: 6px; color: var(--brand); font-size: 12px; font-weight: 700; text-decoration: none; }
+.db .table-card { margin-bottom: 0; }
+.db > .table-card { margin-top: 0; }
+@media (max-width: 1100px) { .db-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .db-grid { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .db-bars { gap: 6px; } .db-bar-val { display: none; } }
+
+@media (max-width: 700px) {
+    .db .page-heading { flex-wrap: wrap; }
+    .db .page-heading .primary-button { width: 100%; }
+}

@@ -1,0 +1,53 @@
+
+.global-error {
+    min-height: 300px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 30px 20px;
+}
+
+.global-error-icon {
+    width: 65px;
+    height: 65px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #fff1f0;
+    color: #e5484d;
+    margin-bottom: 18px;
+}
+
+.global-error h2 {
+    font-size: 21px;
+    color: #202938;
+    margin: 0 0 10px;
+}
+
+.global-error p {
+    color: #6b7280;
+    font-size: 14px;
+    max-width: 400px;
+    line-height: 1.6;
+    margin: 0 0 20px;
+}
+
+.global-error-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 20px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.global-error-btn:hover {
+    background: #1d4ed8;
+}
