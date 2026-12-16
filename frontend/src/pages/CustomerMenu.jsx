@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import toast, { Toaster } from "react-hot-toast";
+
 import {
     Search,
     Plus,
@@ -18,6 +19,7 @@ import {
     ArrowRight,
     Sparkles,
     ChefHat,
+    Check,
 } from "lucide-react";
 
 import api, { errorMessage, imageUrl } from "../services/api";
@@ -48,6 +50,8 @@ function CustomerMenu() {
     const [error, setError] = useState("");
 
     const [cart, setCart] = useState({});
+    const [extraCart, setExtraCart] = useState({});
+
     const [query, setQuery] = useState("");
     const [activeCat, setActiveCat] = useState(null);
     const [sheetOpen, setSheetOpen] = useState(false);
@@ -56,6 +60,12 @@ function CustomerMenu() {
     const [customerName, setCustomerName] = useState(saved.name || "");
     const [customerPhone, setCustomerPhone] = useState(saved.phone || "");
 
+    const [specialInstructions, setSpecialInstructions] = useState("");
+
+    // "Add more items" panel inside the cart
+    const [pickerOpen, setPickerOpen] = useState(false);
+    const [pickerTab, setPickerTab] = useState("food");
+    const [pickerQuery, setPickerQuery] = useState("");
     const [formError, setFormError] = useState("");
     const [placing, setPlacing] = useState(false);
     const [liveOrders, setLiveOrders] = useState([]);
@@ -67,6 +77,7 @@ function CustomerMenu() {
     const loadMenu = useCallback(async (silent = false) => {
         try {
             const res = await api.get(`/customer/menu/${token}`);
+
             setMenu(res.data);
             setError("");
         } catch (err) {
@@ -81,11 +92,12 @@ function CustomerMenu() {
     }, [token]);
 
     useEffect(() => {
+        setLoading(true);
         loadMenu(false);
         store.set(KEYS.table, token);
     }, [loadMenu, token]);
 
-    // Refresh food availability
+    // Refresh menu availability
     usePolling(() => loadMenu(true), 60000, !!menu);
 
     // Load recent customer orders
@@ -113,7 +125,7 @@ function CustomerMenu() {
         });
     }, []);
 
-    // Filter categories and food items
+    // Filter food categories
     const categories = useMemo(() => {
         const q = query.trim().toLowerCase();
 
@@ -130,61 +142,52 @@ function CustomerMenu() {
             .filter((category) => category.food_items.length > 0);
     }, [menu, query]);
 
+    const extraItems = menu?.extra_items || [];
+
+    // Every dish (for the "Add more items" panel in the cart)
+    const pickerDishes = useMemo(() => {
+        const q = pickerQuery.trim().toLowerCase();
+
+        return (menu?.categories || []).flatMap((category) =>
+            (category.food_items || [])
+                .filter(
+                    (item) =>
+                        !q ||
+                        item.name?.toLowerCase().includes(q) ||
+                        category.name?.toLowerCase().includes(q)
+                )
+                .map((item) => ({ ...item, categoryName: category.name }))
+        );
+    }, [menu, pickerQuery]);
+
+    const pickerExtras = useMemo(() => {
+        const q = pickerQuery.trim().toLowerCase();
+
+        return (menu?.extra_items || []).filter(
+            (item) => !q || item.name?.toLowerCase().includes(q)
+        );
+    }, [menu, pickerQuery]);
+
     const lines = Object.values(cart);
+    const extraLines = Object.values(extraCart);
 
-    const totalItems = lines.reduce(
-        (sum, line) => sum + line.quantity,
-        0
-    );
+    const totalItems =
+        lines.reduce((sum, line) => sum + line.quantity, 0) +
+        extraLines.reduce((sum, line) => sum + line.quantity, 0);
 
-    const totalAmount = lines.reduce(
+    const foodTotal = lines.reduce(
         (sum, line) => sum + Number(line.item.price) * line.quantity,
         0
     );
 
-    // Highlight visible category while scrolling
-    useEffect(() => {
-        if (query) return undefined;
+    const extraTotal = extraLines.reduce(
+        (sum, line) => sum + Number(line.item.price) * line.quantity,
+        0
+    );
 
-        const observer = new IntersectionObserver(
-            (entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting) {
-                        setActiveCat(Number(entry.target.dataset.cat));
-                    }
-                });
-            },
-            { rootMargin: "-150px 0px -65% 0px" }
-        );
+    const totalAmount = foodTotal + extraTotal;
 
-        Object.values(sectionRefs.current).forEach((element) => {
-            if (element) observer.observe(element);
-        });
-
-        return () => observer.disconnect();
-    }, [categories, query]);
-
-    // Keep active category chip visible
-    useEffect(() => {
-        chipsRef.current
-            ?.querySelector(".active")
-            ?.scrollIntoView({
-                block: "nearest",
-                inline: "center",
-                behavior: "smooth",
-            });
-    }, [activeCat]);
-
-    // Prevent background scrolling when checkout is open
-    useEffect(() => {
-        document.body.style.overflow = sheetOpen ? "hidden" : "";
-
-        return () => {
-            document.body.style.overflow = "";
-        };
-    }, [sheetOpen]);
-
-    // Cart quantity actions
+    // Food item quantity
     const setQty = (item, delta) => {
         if (!item.is_available) {
             toast.error("This item is currently unavailable.");
@@ -215,6 +218,38 @@ function CustomerMenu() {
         });
     };
 
+    // Extra item quantity
+    const setExtraQty = (item, delta) => {
+        if (!item.is_available) {
+            toast.error("This extra item is currently unavailable.");
+            return;
+        }
+
+        setExtraCart((previous) => {
+            const currentQty = previous[item.id]?.quantity || 0;
+            const nextQty = currentQty + delta;
+
+            if (nextQty <= 0) {
+                const { [item.id]: removed, ...rest } = previous;
+                return rest;
+            }
+
+            if (nextQty > MAX_QTY) {
+                toast.error(`You can order up to ${MAX_QTY} of one item.`);
+                return previous;
+            }
+
+            return {
+                ...previous,
+                [item.id]: {
+                    item,
+                    quantity: nextQty,
+                },
+            };
+        });
+    };
+
+    // Remove food item
     const removeLine = (id) => {
         setCart((previous) => {
             const { [id]: removed, ...rest } = previous;
@@ -222,6 +257,35 @@ function CustomerMenu() {
         });
     };
 
+    // Remove extra item
+    const removeExtraLine = (id) => {
+        setExtraCart((previous) => {
+            const { [id]: removed, ...rest } = previous;
+            return rest;
+        });
+    };
+
+    // Extra item checkbox: tick adds one, untick removes it
+    const toggleExtra = (item) => {
+        if (!item.is_available) {
+            toast.error("This extra item is currently unavailable.");
+            return;
+        }
+
+        setExtraCart((previous) => {
+            if (previous[item.id]) {
+                const { [item.id]: removed, ...rest } = previous;
+                return rest;
+            }
+
+            return {
+                ...previous,
+                [item.id]: { item, quantity: 1 },
+            };
+        });
+    };
+
+    // Scroll to category
     const jumpTo = (id) => {
         setActiveCat(id);
 
@@ -231,11 +295,62 @@ function CustomerMenu() {
         });
     };
 
-    // Submit customer order
+    // Highlight visible category
+    useEffect(() => {
+        if (query) return undefined;
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        setActiveCat(Number(entry.target.dataset.cat));
+                    }
+                });
+            },
+            { rootMargin: "-150px 0px -65% 0px" }
+        );
+
+        Object.values(sectionRefs.current).forEach((element) => {
+            if (element) observer.observe(element);
+        });
+
+        return () => observer.disconnect();
+    }, [categories, query]);
+
+    // Keep active category visible
+    useEffect(() => {
+        chipsRef.current
+            ?.querySelector(".active")
+            ?.scrollIntoView({
+                block: "nearest",
+                inline: "center",
+                behavior: "smooth",
+            });
+    }, [activeCat]);
+
+    // Reset the "Add more items" panel when the cart closes
+    useEffect(() => {
+        if (!sheetOpen) {
+            setPickerOpen(false);
+            setPickerQuery("");
+            setPickerTab("food");
+        }
+    }, [sheetOpen]);
+
+    // Prevent background scrolling
+    useEffect(() => {
+        document.body.style.overflow = sheetOpen ? "hidden" : "";
+
+        return () => {
+            document.body.style.overflow = "";
+        };
+    }, [sheetOpen]);
+
+    // Place order
     const placeOrder = async (event) => {
         event.preventDefault();
 
-        if (placing || lines.length === 0) return;
+        if (placing || totalItems === 0) return;
 
         const cleanName = customerName.trim();
         const cleanPhone = customerPhone.replace(/[\s-]/g, "");
@@ -259,10 +374,18 @@ function CustomerMenu() {
                 table_token: token,
                 customer_name: cleanName,
                 customer_phone: cleanPhone,
+
                 items: lines.map((line) => ({
                     food_item_id: line.item.id,
                     quantity: line.quantity,
                 })),
+
+                extra_items: extraLines.map((line) => ({
+                    extra_item_id: line.item.id,
+                    quantity: line.quantity,
+                })),
+
+                special_instructions: specialInstructions.trim() || null,
             });
 
             const newOrder = response.data.data;
@@ -279,8 +402,10 @@ function CustomerMenu() {
             rememberOrder(newOrder.id, token);
 
             setCart({});
+            setExtraCart({});
             setCustomerName("");
             setCustomerPhone("");
+            setSpecialInstructions("");
             setSheetOpen(false);
 
             toast.success(
@@ -307,7 +432,7 @@ function CustomerMenu() {
         }
     };
 
-    /* ---------- Loading screen ---------- */
+    // Loading screen
     if (loading) {
         return (
             <div className="cm cm-state">
@@ -315,24 +440,28 @@ function CustomerMenu() {
                     <span />
                     <UtensilsCrossed size={26} />
                 </div>
+
                 <h2>Setting your table</h2>
                 <p>Our chefs are lining up the menu. Just a moment.</p>
             </div>
         );
     }
 
-    /* ---------- Error screen ---------- */
+    // Error screen
     if (error || !menu?.table || !Array.isArray(menu?.categories)) {
         return (
             <div className="cm cm-state">
                 <div className="cm-state-icon">
                     <AlertCircle size={34} />
                 </div>
+
                 <h2>{error || "Menu is not available"}</h2>
+
                 <p>
                     Please scan the QR code on your table again
                     or ask our staff for help.
                 </p>
+
                 <button
                     type="button"
                     className="cm-primary-button"
@@ -348,11 +477,14 @@ function CustomerMenu() {
     }
 
     const restaurantName = menu.restaurant?.name || "RestroQR";
+
     const allDishes = menu.categories.reduce(
         (sum, category) => sum + (category.food_items?.length || 0),
         0
     );
+
     const categoryCount = menu.categories.length;
+
     const totalDishes = categories.reduce(
         (sum, category) => sum + category.food_items.length,
         0
@@ -365,7 +497,7 @@ function CustomerMenu() {
                 toastOptions={{ duration: 2200 }}
             />
 
-            {/* ================= HERO ================= */}
+            {/* HERO */}
             <header className="cm-hero">
                 <div className="cm-hero-bg" />
 
@@ -382,10 +514,14 @@ function CustomerMenu() {
                             </div>
                         </div>
 
-                        <div className="cm-table" aria-label={`Table ${menu.table.table_number}`}>
+                        <div
+                            className="cm-table"
+                            aria-label={`Table ${menu.table.table_number}`}
+                        >
                             <span className="cm-table-icon">
                                 <Armchair size={16} />
                             </span>
+
                             <span className="cm-table-text">
                                 <small>Your table</small>
                                 <b>{menu.table.table_number}</b>
@@ -410,6 +546,7 @@ function CustomerMenu() {
                                 <b>{allDishes}</b>
                                 <span>Dishes</span>
                             </div>
+
                             <div>
                                 <b>{categoryCount}</b>
                                 <span>Categories</span>
@@ -422,10 +559,12 @@ function CustomerMenu() {
                             <ChefHat size={14} />
                             Freshly cooked
                         </span>
+
                         <span>
                             <Clock3 size={14} />
                             Live order tracking
                         </span>
+
                         <span>
                             <Leaf size={14} />
                             Quality ingredients
@@ -458,7 +597,7 @@ function CustomerMenu() {
                 </div>
             </header>
 
-            {/* ================= CATEGORY NAV ================= */}
+            {/* CATEGORY NAVIGATION */}
             {!query && categories.length > 0 && (
                 <nav className="cm-cats-wrap" aria-label="Menu categories">
                     <div className="cm-cats" ref={chipsRef}>
@@ -480,7 +619,7 @@ function CustomerMenu() {
             )}
 
             <main className="cm-main">
-                {/* ---------- Live orders ---------- */}
+                {/* LIVE ORDERS */}
                 {liveOrders.length > 0 && (
                     <section className="cm-live-section">
                         <div className="cm-section-heading">
@@ -488,6 +627,7 @@ function CustomerMenu() {
                                 <span className="cm-overline">
                                     In progress
                                 </span>
+
                                 <h2>Your active orders</h2>
                             </div>
                         </div>
@@ -505,6 +645,7 @@ function CustomerMenu() {
 
                                     <span className="cm-live-copy">
                                         <strong>Order #{order.id}</strong>
+
                                         <small>
                                             {STATUS[order.status]?.long ||
                                                 order.status}
@@ -519,16 +660,16 @@ function CustomerMenu() {
                     </section>
                 )}
 
-                {/* ---------- Result summary while searching ---------- */}
+                {/* SEARCH RESULTS */}
                 {query && categories.length > 0 && (
                     <p className="cm-result-note">
                         Showing <b>{totalDishes}</b>{" "}
-                        {totalDishes === 1 ? "dish" : "dishes"} for
-                        {" "}"<b>{query.trim()}</b>"
+                        {totalDishes === 1 ? "dish" : "dishes"} for{" "}
+                        <strong>"{query.trim()}"</strong>
                     </p>
                 )}
 
-                {/* ---------- Empty state ---------- */}
+                {/* EMPTY FOOD STATE */}
                 {categories.length === 0 && (
                     <div className="cm-empty">
                         <span className="cm-empty-icon">
@@ -559,7 +700,7 @@ function CustomerMenu() {
                     </div>
                 )}
 
-                {/* ---------- Categories and dishes ---------- */}
+                {/* FOOD CATEGORIES */}
                 {categories.map((category, categoryIndex) => (
                     <section
                         key={category.id}
@@ -706,18 +847,119 @@ function CustomerMenu() {
                     </section>
                 ))}
 
-                {/* ---------- Footer ---------- */}
-                <footer className="cm-footer">
+                {/* EXTRA ITEMS (tick the ones you want) */}
+                {extraItems.length > 0 && (
+                    <section className="cm-section cm-extra-section">
+                        <div className="cm-section-heading">
+                            <div>
+                                <span className="cm-overline">
+                                    Make it extra
+                                </span>
+
+                                <h2>Little extras, more delight</h2>
+
+                                <p>
+                                    Tick the extras you want with your meal.
+                                </p>
+                            </div>
+
+                            <span className="cm-count">
+                                {extraLines.length} of {extraItems.length} selected
+                            </span>
+                        </div>
+
+                        <div className="cm-extra-grid">
+                            {extraItems.map((item) => {
+                                const quantity =
+                                    extraCart[item.id]?.quantity || 0;
+
+                                const checked = quantity > 0;
+                                const unavailable = !item.is_available;
+
+                                return (
+                                    <article
+                                        key={item.id}
+                                        className={`cm-extra-card ${checked ? "checked" : ""} ${unavailable ? "unavailable" : ""}`}
+                                    >
+                                        <label className="cm-extra-pick">
+                                            <input
+                                                type="checkbox"
+                                                className="cm-check-input"
+                                                checked={checked}
+                                                disabled={unavailable}
+                                                onChange={() => toggleExtra(item)}
+                                            />
+
+                                            <span className="cm-checkbox">
+                                                <Check size={15} strokeWidth={3} />
+                                            </span>
+
+                                            <span className="cm-extra-info">
+                                                <h3>{item.name}</h3>
+
+                                                {item.description && (
+                                                    <p>{item.description}</p>
+                                                )}
+
+                                                {unavailable && (
+                                                    <span className="cm-extra-unavailable">
+                                                        Unavailable
+                                                    </span>
+                                                )}
+                                            </span>
+                                        </label>
+
+                                        <div className="cm-extra-action">
+                                            <strong>{money(item.price)}</strong>
+
+                                            {checked && (
+                                                <div className="cm-stepper inline">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setExtraQty(item, -1)
+                                                        }
+                                                        aria-label={`Remove one ${item.name}`}
+                                                    >
+                                                        <Minus size={13} />
+                                                    </button>
+
+                                                    <span>{quantity}</span>
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setExtraQty(item, 1)
+                                                        }
+                                                        aria-label={`Add one ${item.name}`}
+                                                    >
+                                                        <Plus size={13} />
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </article>
+                                );
+                            })}
+                        </div>
+                    </section>
+                )}
+
+                {/* FOOTER */}
+                {/* <footer className="cm-footer">
                     <span className="cm-footer-mark">
                         <UtensilsCrossed size={18} />
                     </span>
+
                     <strong>{restaurantName}</strong>
+
                     <p>Thank you for dining with us. Enjoy every bite.</p>
+
                     <small>Menu powered by RestroQR</small>
-                </footer>
+                </footer> */}
             </main>
 
-            {/* ================= FLOATING CART BAR ================= */}
+            {/* FLOATING CART BAR */}
             {totalItems > 0 && !sheetOpen && (
                 <button
                     type="button"
@@ -731,6 +973,7 @@ function CustomerMenu() {
 
                     <span className="cm-cartbar-copy">
                         <strong>View cart</strong>
+
                         <small>
                             {totalItems} {totalItems === 1 ? "item" : "items"} added
                         </small>
@@ -743,7 +986,7 @@ function CustomerMenu() {
                 </button>
             )}
 
-            {/* ================= CART AND CHECKOUT ================= */}
+            {/* CART AND CHECKOUT */}
             {sheetOpen && (
                 <div
                     className="cm-overlay"
@@ -761,7 +1004,9 @@ function CustomerMenu() {
                                 <span className="cm-overline">
                                     Almost there
                                 </span>
+
                                 <h2>Review your order</h2>
+
                                 <p>
                                     <Armchair size={14} />
                                     Table {menu.table.table_number}
@@ -779,13 +1024,16 @@ function CustomerMenu() {
                         </div>
 
                         <div className="cm-sheet-body">
-                            {lines.length === 0 ? (
+                            {totalItems === 0 ? (
                                 <div className="cm-empty small">
                                     <span className="cm-empty-icon">
                                         <ShoppingBag size={28} />
                                     </span>
+
                                     <h3>Your cart is empty</h3>
+
                                     <p>Add something delicious from the menu.</p>
+
                                     <button
                                         type="button"
                                         className="cm-primary-button"
@@ -798,74 +1046,332 @@ function CustomerMenu() {
                                 <>
                                     <div className="cm-cart-title">
                                         <h3>Your selection</h3>
+
                                         <span>
                                             {totalItems}{" "}
                                             {totalItems === 1 ? "item" : "items"}
                                         </span>
                                     </div>
 
-                                    <ul className="cm-lines">
-                                        {lines.map(({ item, quantity }) => (
-                                            <li key={item.id}>
-                                                <div className="cm-line-info">
-                                                    <strong>{item.name}</strong>
-                                                    <span>
-                                                        {money(item.price)} each
-                                                    </span>
-                                                </div>
+                                    {/* FOOD ITEMS */}
+                                    {lines.length > 0 && (
+                                        <>
+                                            <div className="cm-cart-subheading">
+                                                Food items
+                                            </div>
 
-                                                <div className="cm-stepper inline">
+                                            <ul className="cm-lines">
+                                                {lines.map(({ item, quantity }) => (
+                                                    <li key={`food-${item.id}`}>
+                                                        <div className="cm-line-info">
+                                                            <strong>{item.name}</strong>
+
+                                                            <span>
+                                                                {money(item.price)} each
+                                                            </span>
+                                                        </div>
+
+                                                        <div className="cm-stepper inline">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setQty(item, -1)
+                                                                }
+                                                                aria-label="Decrease quantity"
+                                                            >
+                                                                <Minus size={13} />
+                                                            </button>
+
+                                                            <span>{quantity}</span>
+
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setQty(item, 1)
+                                                                }
+                                                                aria-label="Increase quantity"
+                                                            >
+                                                                <Plus size={13} />
+                                                            </button>
+                                                        </div>
+
+                                                        <b className="cm-line-total">
+                                                            {money(
+                                                                Number(item.price) * quantity
+                                                            )}
+                                                        </b>
+
+                                                        <button
+                                                            type="button"
+                                                            className="cm-trash"
+                                                            onClick={() =>
+                                                                removeLine(item.id)
+                                                            }
+                                                            aria-label={`Remove ${item.name}`}
+                                                        >
+                                                            <Trash2 size={16} />
+                                                        </button>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </>
+                                    )}
+
+                                    {/* EXTRA ITEMS */}
+                                    {extraLines.length > 0 && (
+                                        <>
+                                            <div className="cm-cart-subheading">
+                                                Extra items
+                                            </div>
+
+                                            <ul className="cm-lines">
+                                                {extraLines.map(({ item, quantity }) => (
+                                                    <li key={`extra-${item.id}`}>
+                                                        <div className="cm-line-info">
+                                                            <strong>{item.name}</strong>
+
+                                                            <span>
+                                                                {money(item.price)} each
+                                                            </span>
+                                                        </div>
+
+                                                        <div className="cm-stepper inline">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setExtraQty(item, -1)
+                                                                }
+                                                                aria-label="Decrease extra quantity"
+                                                            >
+                                                                <Minus size={13} />
+                                                            </button>
+
+                                                            <span>{quantity}</span>
+
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setExtraQty(item, 1)
+                                                                }
+                                                                aria-label="Increase extra quantity"
+                                                            >
+                                                                <Plus size={13} />
+                                                            </button>
+                                                        </div>
+
+                                                        <b className="cm-line-total">
+                                                            {money(
+                                                                Number(item.price) * quantity
+                                                            )}
+                                                        </b>
+
+                                                        <button
+                                                            type="button"
+                                                            className="cm-trash"
+                                                            onClick={() =>
+                                                                removeExtraLine(item.id)
+                                                            }
+                                                            aria-label={`Remove ${item.name}`}
+                                                        >
+                                                            <Trash2 size={16} />
+                                                        </button>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </>
+                                    )}
+
+                                    {/* ADD MORE ITEMS FROM THE CART */}
+                                    <div className="cm-addmore">
+                                        <button
+                                            type="button"
+                                            className={`cm-addmore-toggle ${pickerOpen ? "open" : ""}`}
+                                            onClick={() => setPickerOpen((open) => !open)}
+                                            aria-expanded={pickerOpen}
+                                        >
+                                            <span className="cm-addmore-icon">
+                                                <Plus size={18} />
+                                            </span>
+
+                                            <span className="cm-addmore-copy">
+                                                <strong>Add more items</strong>
+                                                <small>
+                                                    Forgot something? Add it without leaving the cart.
+                                                </small>
+                                            </span>
+
+                                            <ChevronRight size={19} />
+                                        </button>
+
+                                        {pickerOpen && (
+                                            <div className="cm-picker">
+                                                <div className="cm-picker-tabs">
                                                     <button
                                                         type="button"
-                                                        onClick={() =>
-                                                            setQty(item, -1)
-                                                        }
-                                                        aria-label="Decrease quantity"
+                                                        className={pickerTab === "food" ? "active" : ""}
+                                                        onClick={() => setPickerTab("food")}
                                                     >
-                                                        <Minus size={13} />
+                                                        Food items
                                                     </button>
 
-                                                    <span>{quantity}</span>
-
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setQty(item, 1)
-                                                        }
-                                                        aria-label="Increase quantity"
-                                                    >
-                                                        <Plus size={13} />
-                                                    </button>
-                                                </div>
-
-                                                <b className="cm-line-total">
-                                                    {money(
-                                                        Number(item.price) * quantity
+                                                    {extraItems.length > 0 && (
+                                                        <button
+                                                            type="button"
+                                                            className={pickerTab === "extra" ? "active" : ""}
+                                                            onClick={() => setPickerTab("extra")}
+                                                        >
+                                                            Extras
+                                                        </button>
                                                     )}
-                                                </b>
+                                                </div>
+
+                                                <label className="cm-picker-search">
+                                                    <Search size={16} />
+
+                                                    <input
+                                                        type="search"
+                                                        value={pickerQuery}
+                                                        onChange={(event) =>
+                                                            setPickerQuery(event.target.value)
+                                                        }
+                                                        placeholder="Search to add..."
+                                                        aria-label="Search items to add"
+                                                    />
+                                                </label>
+
+                                                <ul className="cm-picker-list">
+                                                    {pickerTab === "food" &&
+                                                        pickerDishes.map((item) => {
+                                                            const quantity =
+                                                                cart[item.id]?.quantity || 0;
+
+                                                            return (
+                                                                <li
+                                                                    key={`pick-food-${item.id}`}
+                                                                    className={!item.is_available ? "sold" : ""}
+                                                                >
+                                                                    <div className="cm-picker-info">
+                                                                        <strong>{item.name}</strong>
+
+                                                                        <span>
+                                                                            {item.categoryName} · {money(item.price)}
+                                                                        </span>
+                                                                    </div>
+
+                                                                    {!item.is_available ? (
+                                                                        <span className="cm-extra-unavailable">
+                                                                            Sold out
+                                                                        </span>
+                                                                    ) : quantity === 0 ? (
+                                                                        <button
+                                                                            type="button"
+                                                                            className="cm-add small"
+                                                                            onClick={() => setQty(item, 1)}
+                                                                        >
+                                                                            ADD
+                                                                            <Plus size={14} />
+                                                                        </button>
+                                                                    ) : (
+                                                                        <div className="cm-stepper inline">
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => setQty(item, -1)}
+                                                                                aria-label={`Remove one ${item.name}`}
+                                                                            >
+                                                                                <Minus size={13} />
+                                                                            </button>
+
+                                                                            <span>{quantity}</span>
+
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => setQty(item, 1)}
+                                                                                aria-label={`Add one ${item.name}`}
+                                                                            >
+                                                                                <Plus size={13} />
+                                                                            </button>
+                                                                        </div>
+                                                                    )}
+                                                                </li>
+                                                            );
+                                                        })}
+
+                                                    {pickerTab === "extra" &&
+                                                        pickerExtras.map((item) => {
+                                                            const checked = Boolean(extraCart[item.id]);
+
+                                                            return (
+                                                                <li
+                                                                    key={`pick-extra-${item.id}`}
+                                                                    className={!item.is_available ? "sold" : ""}
+                                                                >
+                                                                    <label className="cm-picker-check">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            className="cm-check-input"
+                                                                            checked={checked}
+                                                                            disabled={!item.is_available}
+                                                                            onChange={() => toggleExtra(item)}
+                                                                        />
+
+                                                                        <span className="cm-checkbox">
+                                                                            <Check size={15} strokeWidth={3} />
+                                                                        </span>
+
+                                                                        <span className="cm-picker-info">
+                                                                            <strong>{item.name}</strong>
+                                                                            <span>{money(item.price)}</span>
+                                                                        </span>
+                                                                    </label>
+
+                                                                    {!item.is_available && (
+                                                                        <span className="cm-extra-unavailable">
+                                                                            Unavailable
+                                                                        </span>
+                                                                    )}
+                                                                </li>
+                                                            );
+                                                        })}
+
+                                                    {((pickerTab === "food" && pickerDishes.length === 0) ||
+                                                        (pickerTab === "extra" && pickerExtras.length === 0)) && (
+                                                        <li className="cm-picker-empty">
+                                                            Nothing found. Try a different name.
+                                                        </li>
+                                                    )}
+                                                </ul>
 
                                                 <button
                                                     type="button"
-                                                    className="cm-trash"
-                                                    onClick={() =>
-                                                        removeLine(item.id)
-                                                    }
-                                                    aria-label={`Remove ${item.name}`}
+                                                    className="cm-picker-done"
+                                                    onClick={() => {
+                                                        setPickerOpen(false);
+                                                        setPickerQuery("");
+                                                    }}
                                                 >
-                                                    <Trash2 size={16} />
+                                                    Done adding
                                                 </button>
-                                            </li>
-                                        ))}
-                                    </ul>
+                                            </div>
+                                        )}
+                                    </div>
 
+                                    {/* BILL SUMMARY */}
                                     <div className="cm-bill">
                                         <div>
-                                            <span>Subtotal</span>
-                                            <b>{money(totalAmount)}</b>
+                                            <span>Food subtotal</span>
+                                            <b>{money(foodTotal)}</b>
                                         </div>
+
+                                        {extraTotal > 0 && (
+                                            <div>
+                                                <span>Extra items subtotal</span>
+                                                <b>{money(extraTotal)}</b>
+                                            </div>
+                                        )}
 
                                         <div className="cm-bill-note">
                                             <span>Taxes and charges</span>
+
                                             <small>
                                                 As applicable at the restaurant
                                             </small>
@@ -877,12 +1383,15 @@ function CustomerMenu() {
                                         </div>
                                     </div>
 
+                                    {/* CUSTOMER DETAILS */}
                                     <div className="cm-details">
                                         <div className="cm-details-heading">
                                             <span className="cm-overline">
                                                 Your details
                                             </span>
+
                                             <h3>Who are we serving?</h3>
+
                                             <p>
                                                 Our staff will use these to
                                                 identify your order.
@@ -924,6 +1433,29 @@ function CustomerMenu() {
                                             required
                                         />
 
+                                        {/* SPECIAL INSTRUCTIONS */}
+                                        <label htmlFor="cm-instructions">
+                                            Special instructions (optional)
+                                        </label>
+
+                                        <textarea
+                                            id="cm-instructions"
+                                            className="cm-instructions"
+                                            value={specialInstructions}
+                                            onChange={(event) =>
+                                                setSpecialInstructions(
+                                                    event.target.value
+                                                )
+                                            }
+                                            placeholder="E.g. Less spicy, no onion, extra crispy..."
+                                            maxLength={1000}
+                                            rows={3}
+                                        />
+
+                                        <small className="cm-instructions-hint">
+                                            Let our kitchen know about your preferences.
+                                        </small>
+
                                         {formError && (
                                             <p
                                                 className="cm-form-error"
@@ -938,7 +1470,7 @@ function CustomerMenu() {
                             )}
                         </div>
 
-                        {lines.length > 0 && (
+                        {totalItems > 0 && (
                             <div className="cm-sheet-foot">
                                 <button
                                     type="submit"
@@ -953,6 +1485,7 @@ function CustomerMenu() {
                                     ) : (
                                         <>
                                             Place order
+
                                             <span>
                                                 {money(totalAmount)}
                                                 <ArrowRight size={18} />

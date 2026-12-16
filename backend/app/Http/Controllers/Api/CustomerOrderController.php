@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Api;
 
+
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\OrderExtraItem;
 use App\Models\RestaurantTable;
 use App\Models\FoodItem;
+use App\Models\ExtraItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class CustomerOrderController extends Controller
 {
@@ -16,23 +20,31 @@ class CustomerOrderController extends Controller
     {
         $validated = $request->validate([
             'table_token' => 'required|string|exists:restaurant_tables,qr_token',
-
             'customer_name' => 'required|string|max:255',
-
             'customer_phone' => 'required|string|max:15',
 
             'items' => 'required|array|min:1',
-
             'items.*.food_item_id' => [
                 'required',
                 'integer',
                 'distinct',
-                'exists:food_items,id'
+                'exists:food_items,id',
             ],
-
             'items.*.quantity' => 'required|integer|min:1|max:50',
+
+            'extra_items' => 'nullable|array',
+            'extra_items.*.extra_item_id' => [
+                'required',
+                'integer',
+                'distinct',
+                'exists:extra_items,id',
+            ],
+            'extra_items.*.quantity' => 'required|integer|min:1|max:50',
+
+            'special_instructions' => 'nullable|string|max:1000',
         ]);
 
+        // Check active table
         $table = RestaurantTable::where(
             'qr_token',
             $validated['table_token']
@@ -41,10 +53,11 @@ class CustomerOrderController extends Controller
         if (!$table) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid or inactive table QR code.'
+                'message' => 'Invalid or inactive table QR code.',
             ], 422);
         }
 
+        // Get available food items
         $foodIds = collect($validated['items'])
             ->pluck('food_item_id');
 
@@ -56,15 +69,60 @@ class CustomerOrderController extends Controller
         if ($foodItems->count() !== $foodIds->count()) {
             return response()->json([
                 'success' => false,
-                'message' => 'One or more food items are unavailable.'
+                'message' => 'One or more food items are unavailable.',
+            ], 422);
+        }
+
+        // Get available extra items
+        $requestedExtras = $validated['extra_items'] ?? [];
+
+        $extraIds = collect($requestedExtras)
+            ->pluck('extra_item_id');
+
+        $extraItems = ExtraItem::whereIn('id', $extraIds)
+            ->where('is_available', true)
+            ->get()
+            ->keyBy('id');
+
+        if ($extraItems->count() !== $extraIds->count()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'One or more extra items are unavailable.',
             ], 422);
         }
 
         $order = DB::transaction(function () use (
             $validated,
-            $table,
-            $foodItems
+            $foodItems,
+            $extraItems,
+            $requestedExtras
         ) {
+            // Lock table to prevent duplicate active sessions
+            $lockedTable = RestaurantTable::where(
+                'qr_token',
+                $validated['table_token']
+            )
+                ->where('status', true)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Find existing active session
+            $session = $lockedTable->sessions()
+                ->where('status', 'active')
+                ->first();
+
+            // Create new session only if no active session exists
+            if (!$session) {
+                $session = $lockedTable->sessions()->create([
+                    'session_number' => 'SES-' .
+                        now()->format('YmdHis') . '-' .
+                        Str::upper(Str::random(5)),
+                    'status' => 'active',
+                    'started_at' => now(),
+                ]);
+            }
+
+            // Calculate total using database prices
             $total = 0;
 
             foreach ($validated['items'] as $requestedItem) {
@@ -76,14 +134,28 @@ class CustomerOrderController extends Controller
                     * $requestedItem['quantity'];
             }
 
+            foreach ($requestedExtras as $requestedExtra) {
+                $extra = $extraItems->get(
+                    $requestedExtra['extra_item_id']
+                );
+
+                $total += (float) $extra->price
+                    * $requestedExtra['quantity'];
+            }
+
+            // Create order linked to active session
             $order = Order::create([
-                'table_id' => $table->id,
+                'table_id' => $lockedTable->id,
+                'session_id' => $session->id,
                 'customer_name' => $validated['customer_name'],
                 'customer_phone' => $validated['customer_phone'],
                 'total_amount' => $total,
                 'status' => 'pending',
+                'special_instructions' =>
+                    $validated['special_instructions'] ?? null,
             ]);
 
+            // Save food items
             foreach ($validated['items'] as $requestedItem) {
                 $food = $foodItems->get(
                     $requestedItem['food_item_id']
@@ -102,26 +174,52 @@ class CustomerOrderController extends Controller
                 ]);
             }
 
+            // Save extra items
+            foreach ($requestedExtras as $requestedExtra) {
+                $extra = $extraItems->get(
+                    $requestedExtra['extra_item_id']
+                );
+
+                $quantity = $requestedExtra['quantity'];
+                $price = (float) $extra->price;
+
+                OrderExtraItem::create([
+                    'order_id' => $order->id,
+                    'extra_item_id' => $extra->id,
+                    'item_name' => $extra->name,
+                    'price' => $price,
+                    'quantity' => $quantity,
+                    'subtotal' => $price * $quantity,
+                ]);
+            }
+
             return $order;
         });
 
         return response()->json([
             'success' => true,
             'message' => 'Order placed successfully!',
-            'data' => $order->load('items', 'restaurantTable')
+            'data' => $order->load([
+                'items',
+                'extraItems',
+                'restaurantTable',
+                'session',
+            ]),
         ], 201);
     }
 
     public function show($id)
-{
-    $order = \App\Models\Order::with([
-        'items',
-        'restaurantTable'
-    ])->findOrFail($id);
+    {
+        $order = Order::with([
+            'items',
+            'extraItems',
+            'restaurantTable',
+            'session',
+        ])->findOrFail($id);
 
-    return response()->json([
-        'success' => true,
-        'data' => $order
-    ]);
-}
+        return response()->json([
+            'success' => true,
+            'data' => $order,
+        ]);
+    }
 }

@@ -889,3 +889,59 @@
         padding: 6px 8px;
     }
 }
+
+
+/* ================= EXTRA ITEMS & INSTRUCTIONS ================= */
+
+.tracking-subheading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 18px 0 12px;
+    font-size: 13px;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+}
+
+.tracking-subheading.extra {
+    color: #b77b25;
+}
+
+.tracking-extra-item {
+    border-bottom: 1px solid rgba(128, 128, 128, 0.12);
+}
+
+.tracking-special-instructions {
+    margin-top: 22px;
+    padding: 16px;
+    border-radius: 13px;
+    border: 1px solid rgba(190, 145, 70, 0.25);
+    background: rgba(190, 145, 70, 0.07);
+}
+
+.tracking-instruction-heading {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #b77b25;
+}
+
+.tracking-special-instructions p {
+    margin: 10px 0 0;
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.tracking-total-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 8px 0;
+    font-size: 13px;
+}
+

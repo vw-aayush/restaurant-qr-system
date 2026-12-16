@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\StaffController;
 use App\Http\Controllers\Api\StaffOrderController;
+use App\Http\Controllers\Api\ExtraItemController;
 
 
 // ==========================================
@@ -71,10 +72,8 @@ Route::get('/customer/orders/{id}', [CustomerOrderController::class, 'show']);
 
 Route::middleware(['auth:sanctum', 'role:admin,kitchen_staff'])->group(function () {
 
-    // Kitchen Display - View Orders
     Route::get('/admin/orders', [AdminOrderController::class, 'index']);
 
-    // Kitchen / Admin - Update Order Status
     Route::put('/admin/orders/{id}/status', [AdminOrderController::class, 'updateStatus']);
 
 });
@@ -107,21 +106,76 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     // FOOD ITEMS
     Route::apiResource('food-items', FoodItemController::class);
 
-    // Single Order Details - Admin Only
+    // EXTRA ITEMS
+    Route::apiResource('extra-items', ExtraItemController::class);
+
+    // Single Order Details
     Route::get('/admin/orders/{id}', [AdminOrderController::class, 'show']);
 
     // ANALYTICS
     Route::get('/admin/analytics', [AnalyticsController::class, 'index']);
-
-    // PAYMENTS
-    Route::get('/admin/payments', [PaymentController::class, 'index']);
-    Route::put('/admin/payments/{id}', [PaymentController::class, 'update']);
 
     // STAFF MANAGEMENT
     Route::apiResource('admin/staff', StaffController::class);
 
 });
 
+
+
+// ==========================================
+// ADMIN + STAFF PAYMENT COLLECTION ROUTES
+// ==========================================
+
+Route::middleware(['auth:sanctum', 'role:admin,staff'])
+    ->prefix('admin/payments')
+    ->group(function () {
+
+        // Active Sessions with Pending Payments
+        Route::get('/active-sessions', [
+            PaymentController::class,
+            'activeSessions'
+        ]);
+
+        // Generate Combined Bill
+        Route::get('/session/{sessionId}/bill', [
+            PaymentController::class,
+            'bill'
+        ]);
+
+        // Confirm Cash Payment
+        Route::post('/session/{sessionId}/confirm', [
+            PaymentController::class,
+            'confirm'
+        ]);
+
+        // Get Payment Receipt
+        Route::get('/{paymentId}/receipt', [
+            PaymentController::class,
+            'receipt'
+        ]);
+    });
+
+
+// ==========================================
+// ADMIN ONLY PAYMENT REPORTS
+// ==========================================
+
+Route::middleware(['auth:sanctum', 'role:admin'])
+    ->prefix('admin/payments')
+    ->group(function () {
+
+        // Payment History
+        Route::get('/history', [
+            PaymentController::class,
+            'history'
+        ]);
+
+        // Daily Payment Summary
+        Route::get('/summary', [
+            PaymentController::class,
+            'summary'
+        ]);
+    });
 
 
 // ==========================================
@@ -132,18 +186,14 @@ Route::middleware(['auth:sanctum', 'role:admin,staff'])
     ->prefix('staff/orders')
     ->group(function () {
 
-        // View Orders
         Route::get('/', [StaffOrderController::class, 'index']);
 
         Route::get('/available', [StaffOrderController::class, 'available']);
 
-        // View My Orders
         Route::get('/my-orders/{staffId}', [StaffOrderController::class, 'myOrders']);
 
-        // Pickup Order
         Route::post('/{id}/pickup', [StaffOrderController::class, 'pickup']);
 
-        // Deliver Order
         Route::put('/{id}/deliver', [StaffOrderController::class, 'deliver']);
 
     });

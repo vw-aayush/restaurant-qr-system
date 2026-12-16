@@ -27,12 +27,18 @@ class StaffController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+
             'phone' => [
                 'nullable',
                 'digits:10',
                 'unique:staff,phone',
             ],
-            'role' => 'required|in:waiter,captain,delivery,kitchen',
+
+            'role' => [
+                'required',
+                Rule::in(['staff', 'kitchen_staff']),
+            ],
+
             'is_active' => 'required|boolean',
         ]);
 
@@ -48,7 +54,8 @@ class StaffController extends Controller
     // Get single staff member
     public function show($id)
     {
-        $staff = Staff::withCount('orders')->findOrFail($id);
+        $staff = Staff::withCount('orders')
+            ->findOrFail($id);
 
         return response()->json([
             'success' => true,
@@ -63,12 +70,18 @@ class StaffController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+
             'phone' => [
                 'nullable',
                 'digits:10',
                 Rule::unique('staff', 'phone')->ignore($staff->id),
             ],
-            'role' => 'required|in:waiter,captain,delivery,kitchen',
+
+            'role' => [
+                'required',
+                Rule::in(['staff', 'kitchen_staff']),
+            ],
+
             'is_active' => 'required|boolean',
         ]);
 

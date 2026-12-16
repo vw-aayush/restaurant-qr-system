@@ -23,6 +23,10 @@ const pageDetails = {
         title: "Menu Management",
         subtitle: "Manage your restaurant food menu.",
     },
+    "extra-items": {
+        title: "Extra Items",
+        subtitle: "Manage additional items customers can add to their orders.",
+    },
     orders: {
         title: "Orders",
         subtitle: "Track and manage restaurant orders in real time.",
@@ -50,6 +54,8 @@ function AdminLayout() {
 
     const [unseenOrderIds, setUnseenOrderIds] = useState([]);
     const [menuOpen, setMenuOpen] = useState(false);
+
+    const knownIds = useRef(null);
 
     // Close mobile menu on navigation
     useEffect(() => {
@@ -85,39 +91,45 @@ function AdminLayout() {
 
     const pendingCount = unseenOrderIds.length;
 
-    const knownIds = useRef(null);
-
-    // Detect new orders
+    // Detect only newly received orders
     useEffect(() => {
         if (loading) return;
 
-        const ids = new Set(orders.map((order) => order.id));
+        const currentIds = new Set(
+            orders.map((order) => order.id)
+        );
 
-        if (knownIds.current) {
-            const freshOrders = orders.filter(
-                (order) => !knownIds.current.has(order.id)
-            );
-
-            if (freshOrders.length > 0) {
-                setUnseenOrderIds((previous) => [
-                    ...new Set([
-                        ...previous,
-                        ...freshOrders.map((order) => order.id),
-                    ]),
-                ]);
-
-                freshOrders.forEach((order) => {
-                    toast(`New order #${order.id} received`, {
-                        icon: "🛎️",
-                    });
-                });
-            }
+        // First successful load: establish existing orders as baseline.
+        // Do not show notifications for already existing orders.
+        if (knownIds.current === null) {
+            knownIds.current = currentIds;
+            return;
         }
 
-        knownIds.current = ids;
+        const freshOrders = orders.filter(
+            (order) => !knownIds.current.has(order.id)
+        );
+
+        if (freshOrders.length > 0) {
+            setUnseenOrderIds((previous) => [
+                ...new Set([
+                    ...previous,
+                    ...freshOrders.map((order) => order.id),
+                ]),
+            ]);
+
+            freshOrders.forEach((order) => {
+                toast(`New order #${order.id} received`, {
+                    icon: "🛎️",
+                    duration: 5000,
+                });
+            });
+        }
+
+        knownIds.current = currentIds;
     }, [orders, loading]);
 
-    // Clear badge when Orders page is opened
+    // Clear notification badge when Orders page is opened
     useEffect(() => {
         if (pathname === "/admin/orders") {
             setUnseenOrderIds([]);
@@ -145,10 +157,11 @@ function AdminLayout() {
 
             <main className="main-content">
                 <Navbar
-    title={details.title}
-    subtitle={details.subtitle}
-    pendingCount={pendingCount}
-/>
+                    title={details.title}
+                    subtitle={details.subtitle}
+                    pendingCount={pendingCount}
+                />
+
                 <div className="page-content">
                     <Outlet context={ordersState} />
                 </div>

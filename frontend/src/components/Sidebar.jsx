@@ -10,6 +10,7 @@ import {
     QrCode,
     ChevronRight,
     Users,
+    Package,
 } from "lucide-react";
 
 import { NavLink } from "react-router-dom";
@@ -35,6 +36,18 @@ const navigation = [
         Icon: UtensilsCrossed,
     },
     {
+        id: "staff",
+        label: "Staff Management",
+        path: "/staff",
+        Icon: Users,
+    },
+    {
+        id: "extra-items",
+        label: "Extra Items",
+        path: "/extra-items",
+        Icon: Package,
+    },
+    {
         id: "orders",
         label: "Orders",
         path: "/admin/orders",
@@ -52,18 +65,12 @@ const navigation = [
         path: "/analytics",
         Icon: ChartNoAxesCombined,
     },
-    {
-        id: "staff",
-        label: "Staff Management",
-        path: "/staff",
-        Icon: Users,
-    },
+    
 ];
 
 function Sidebar({ pendingCount = 0 }) {
     return (
         <aside className="sidebar">
-
             <div className="sidebar-brand">
                 <div className="brand-icon">
                     <QrCode size={25} strokeWidth={2.2} />
@@ -80,7 +87,6 @@ function Sidebar({ pendingCount = 0 }) {
             </div>
 
             <nav className="sidebar-nav">
-
                 {navigation.map(({ id, label, path, Icon, end }) => (
                     <NavLink
                         key={id}
@@ -106,11 +112,9 @@ function Sidebar({ pendingCount = 0 }) {
                         />
                     </NavLink>
                 ))}
-
             </nav>
 
             <div className="sidebar-bottom">
-
                 <div className="sidebar-label">
                     PREFERENCES
                 </div>
@@ -139,9 +143,7 @@ function Sidebar({ pendingCount = 0 }) {
                         <span>Restaurant workspace</span>
                     </div>
                 </div>
-
             </div>
-
         </aside>
     );
 }

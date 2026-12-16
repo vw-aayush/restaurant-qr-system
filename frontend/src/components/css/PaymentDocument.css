@@ -1,0 +1,311 @@
+/* =========================================
+   PAYMENT DOCUMENT (BILL / RECEIPT)
+========================================= */
+
+.pd-doc {
+    padding: 28px;
+    background: #fff;
+    color: #1e293b;
+    font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.pd-doc,
+.pd-doc * {
+    box-sizing: border-box;
+}
+
+.pd-doc h2,
+.pd-doc h3,
+.pd-doc p {
+    margin: 0;
+}
+
+.pd-head {
+    margin-bottom: 20px;
+    padding-bottom: 18px;
+    border-bottom: 2px dashed #cbd5e1;
+    text-align: center;
+}
+
+.pd-head h2 {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.pd-head h3 {
+    margin: 8px 0 6px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #475569;
+}
+
+.pd-head p {
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.pd-head strong {
+    color: #1e293b;
+}
+
+.pd-info {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 22px;
+}
+
+.pd-info > div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+.pd-info span {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.pd-info strong {
+    overflow-wrap: anywhere;
+    font-size: 13px;
+}
+
+.pd-order {
+    margin-bottom: 20px;
+    break-inside: avoid;
+}
+
+.pd-order-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.pd-order-head span {
+    color: #64748b;
+    font-size: 12px;
+}
+
+.pd-order table {
+    width: 100%;
+    margin: 8px 0;
+    border-collapse: collapse;
+}
+
+.pd-order th,
+.pd-order td {
+    padding: 8px 6px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 12.5px;
+    text-align: left;
+}
+
+.pd-order th {
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 700;
+}
+
+.pd-order .r {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.pd-order-total {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 6px 0;
+    font-size: 13px;
+}
+
+.pd-summary {
+    margin-top: 18px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #f8fafc;
+    break-inside: avoid;
+}
+
+.pd-summary > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.pd-summary span {
+    color: #64748b;
+}
+
+.pd-summary > .pd-grand {
+    margin-top: 8px;
+    padding: 12px 0 4px;
+    border-top: 2px solid #334155;
+    border-bottom: 0;
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.pd-summary > .pd-grand span {
+    color: #1e293b;
+}
+
+.pd-note {
+    margin-top: 22px;
+    color: #64748b;
+    font-size: 12px;
+    text-align: center;
+}
+
+@media (max-width: 520px) {
+    .pd-doc {
+        padding: 16px;
+    }
+
+    .pd-info {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pd-order-head {
+        flex-direction: column;
+        gap: 2px;
+    }
+}
+
+/* =========================================
+   DOCUMENT MODAL (view / print / download)
+========================================= */
+
+.pd-modal-overlay {
+    position: fixed;
+    z-index: 10050;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-y: auto;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.72);
+}
+
+.pd-modal {
+    width: 100%;
+    max-width: 720px;
+    max-height: 92vh;
+    overflow-y: auto;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+
+.pd-modal-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 18px 22px;
+    border-bottom: 1px solid #e5e7eb;
+    background: #fff;
+    color: #1e293b;
+}
+
+.pd-modal-header h3 {
+    margin: 0 0 4px;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.pd-modal-header p {
+    margin: 0;
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.pd-modal-header > button {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    place-items: center;
+    border: 0;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #334155;
+    cursor: pointer;
+}
+
+.pd-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 12px 22px;
+    border-bottom: 1px solid #e5e7eb;
+    background: #fff;
+}
+
+.pd-modal-actions button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 15px;
+    border: 0;
+    border-radius: 8px;
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.pd-modal-actions .pd-print {
+    background: #2563eb;
+}
+
+.pd-modal-actions .pd-download {
+    background: #15803d;
+}
+
+.pd-modal-actions button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.pd-modal-loading {
+    padding: 40px 20px;
+    color: #475569;
+    font-weight: 600;
+    text-align: center;
+}
+
+@media (max-width: 520px) {
+    .pd-modal-overlay {
+        padding: 8px;
+    }
+
+    .pd-modal-header,
+    .pd-modal-actions {
+        padding: 12px 14px;
+    }
+
+    .pd-modal-actions button {
+        flex: 1;
+        justify-content: center;
+    }
+}

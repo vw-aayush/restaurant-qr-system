@@ -23,6 +23,7 @@ import Analytics from "./pages/Analytics";
 import StaffManagement from "./pages/StaffManagement";
 import Settings from "./pages/Settings";
 import StaffOrders from "./pages/StaffOrders";
+import ExtraItems from "./pages/ExtraItems";
 
 import MenuManagement from "./components/MenuManagement";
 
@@ -58,6 +59,7 @@ function App() {
                         <Route path="/" element={<Dashboard />} />
                         <Route path="/tables" element={<TablesPage />} />
                         <Route path="/menu-management" element={<MenuManagement />} />
+                        <Route path="/extra-items" element={<ExtraItems />} />
                         <Route path="/admin/orders" element={<AdminOrders />} />
                         <Route path="/staff" element={<StaffManagement />} />
                         <Route path="/payments" element={<Payments />} />
@@ -69,7 +71,8 @@ function App() {
                 {/* ADMIN + STAFF */}
                 <Route
                     element={
-                        <RoleProtectedRoute allowedRoles={["admin", "staff"]} />
+                        <RoleProtectedRoute allowedRoles={["admin", "staff"]}
+                        />
                     }
                 >
                     <Route path="/staff-orders" element={<StaffOrders />} />

@@ -29,10 +29,11 @@ function StaffManagement() {
     const [form, setForm] = useState({
         name: "",
         phone: "",
-        role: "waiter",
+        role: "staff",
         is_active: true,
     });
 
+    // Fetch Staff
     const fetchStaff = useCallback(async (showRefresh = false) => {
         try {
             if (showRefresh) {
@@ -45,14 +46,19 @@ function StaffManagement() {
 
             let data = response?.data;
 
-            while (data && !Array.isArray(data) && data.data !== undefined) {
+            while (
+                data &&
+                !Array.isArray(data) &&
+                data.data !== undefined
+            ) {
                 data = data.data;
             }
 
             setStaff(Array.isArray(data) ? data : []);
         } catch (error) {
             toast.error(
-                error.response?.data?.message || "Failed to load staff"
+                error.response?.data?.message ||
+                "Failed to load staff"
             );
         } finally {
             setLoading(false);
@@ -64,11 +70,12 @@ function StaffManagement() {
         fetchStaff();
     }, [fetchStaff]);
 
+    // Reset Form
     const resetForm = () => {
         setForm({
             name: "",
             phone: "",
-            role: "waiter",
+            role: "staff",
             is_active: true,
         });
 
@@ -76,19 +83,21 @@ function StaffManagement() {
         setShowForm(false);
     };
 
+    // Edit Staff
     const handleEdit = (member) => {
         setEditingStaff(member);
 
         setForm({
             name: member.name || "",
             phone: member.phone || "",
-            role: member.role || "waiter",
+            role: member.role || "staff",
             is_active: Boolean(member.is_active),
         });
 
         setShowForm(true);
     };
 
+    // Add / Update Staff
     const handleSubmit = async (e) => {
         e.preventDefault();
 
@@ -131,11 +140,14 @@ function StaffManagement() {
 
             if (errors) {
                 Object.values(errors).forEach((messages) => {
-                    messages.forEach((message) => toast.error(message));
+                    messages.forEach((message) => {
+                        toast.error(message);
+                    });
                 });
             } else {
                 toast.error(
-                    error.response?.data?.message || "Something went wrong"
+                    error.response?.data?.message ||
+                    "Something went wrong"
                 );
             }
         } finally {
@@ -143,6 +155,7 @@ function StaffManagement() {
         }
     };
 
+    // Delete Staff
     const handleDelete = async (member) => {
         const confirmed = window.confirm(
             `Are you sure you want to delete ${member.name}?`
@@ -158,17 +171,20 @@ function StaffManagement() {
             await fetchStaff();
         } catch (error) {
             toast.error(
-                error.response?.data?.message || "Failed to delete staff"
+                error.response?.data?.message ||
+                "Failed to delete staff"
             );
         }
     };
 
+    // Refresh
     const handleRefresh = () => {
-        if (!refreshing) {
+        if (!refreshing && !loading) {
             fetchStaff(true);
         }
     };
 
+    // Search
     const filteredStaff = staff.filter((member) => {
         const query = search.toLowerCase().trim();
 
@@ -179,22 +195,29 @@ function StaffManagement() {
         );
     });
 
+    // Statistics
     const totalStaff = staff.length;
+
     const activeStaff = staff.filter(
         (member) => member.is_active
     ).length;
+
     const inactiveStaff = totalStaff - activeStaff;
 
     return (
         <div className="staff-page staff-page-unified">
 
+            {/* PAGE HEADER */}
             <div className="page-heading">
                 <div>
                     <h1>Staff Management</h1>
-                    <p>Manage your restaurant team and staff members.</p>
+                    <p>
+                        Manage your restaurant team and staff members.
+                    </p>
                 </div>
 
                 <div className="page-heading-actions">
+
                     <button
                         type="button"
                         className="secondary-button"
@@ -203,9 +226,14 @@ function StaffManagement() {
                     >
                         <RefreshCw
                             size={16}
-                            className={refreshing ? "refresh-spin" : ""}
+                            className={
+                                refreshing ? "refresh-spin" : ""
+                            }
                         />
-                        {refreshing ? "Refreshing..." : "Refresh"}
+
+                        {refreshing
+                            ? "Refreshing..."
+                            : "Refresh"}
                     </button>
 
                     <button
@@ -219,15 +247,18 @@ function StaffManagement() {
                         <UserPlus size={18} />
                         Add Staff
                     </button>
+
                 </div>
             </div>
 
+            {/* STAFF STATISTICS */}
             <div className="staff-stats-grid">
 
                 <div className="staff-stat-card">
                     <div className="staff-stat-icon purple">
                         <Users size={22} />
                     </div>
+
                     <div>
                         <span>Total Staff</span>
                         <h3>{totalStaff}</h3>
@@ -238,6 +269,7 @@ function StaffManagement() {
                     <div className="staff-stat-icon green">
                         <CheckCircle size={22} />
                     </div>
+
                     <div>
                         <span>Active Staff</span>
                         <h3>{activeStaff}</h3>
@@ -248,6 +280,7 @@ function StaffManagement() {
                     <div className="staff-stat-icon red">
                         <XCircle size={22} />
                     </div>
+
                     <div>
                         <span>Inactive Staff</span>
                         <h3>{inactiveStaff}</h3>
@@ -256,12 +289,15 @@ function StaffManagement() {
 
             </div>
 
+            {/* STAFF LIST */}
             <div className="staff-list-card">
 
                 <div className="staff-list-header">
                     <div>
                         <h3>Staff Members</h3>
-                        <p>View and manage all restaurant staff.</p>
+                        <p>
+                            View and manage all restaurant staff.
+                        </p>
                     </div>
 
                     <div className="staff-search">
@@ -271,7 +307,9 @@ function StaffManagement() {
                             type="text"
                             placeholder="Search staff..."
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onChange={(e) =>
+                                setSearch(e.target.value)
+                            }
                         />
                     </div>
                 </div>
@@ -294,13 +332,19 @@ function StaffManagement() {
 
                             {loading ? (
                                 <tr>
-                                    <td colSpan="6" className="staff-empty">
+                                    <td
+                                        colSpan="6"
+                                        className="staff-empty"
+                                    >
                                         Loading staff...
                                     </td>
                                 </tr>
                             ) : filteredStaff.length === 0 ? (
                                 <tr>
-                                    <td colSpan="6" className="staff-empty">
+                                    <td
+                                        colSpan="6"
+                                        className="staff-empty"
+                                    >
                                         No staff members found.
                                     </td>
                                 </tr>
@@ -310,6 +354,7 @@ function StaffManagement() {
 
                                         <td>
                                             <div className="staff-member-info">
+
                                                 <div
                                                     className={`staff-avatar c${member.id % 5}`}
                                                 >
@@ -319,9 +364,15 @@ function StaffManagement() {
                                                 </div>
 
                                                 <div>
-                                                    <strong>{member.name}</strong>
-                                                    <span>Staff #{member.id}</span>
+                                                    <strong>
+                                                        {member.name}
+                                                    </strong>
+
+                                                    <span>
+                                                        Staff #{member.id}
+                                                    </span>
                                                 </div>
+
                                             </div>
                                         </td>
 
@@ -336,7 +387,9 @@ function StaffManagement() {
                                             <span
                                                 className={`staff-role ${member.role}`}
                                             >
-                                                {member.role}
+                                                {member.role === "kitchen_staff"
+                                                    ? "Kitchen"
+                                                    : "Staff"}
                                             </span>
                                         </td>
 
@@ -355,6 +408,7 @@ function StaffManagement() {
                                                 }`}
                                             >
                                                 <i />
+
                                                 {member.is_active
                                                     ? "Active"
                                                     : "Inactive"}
@@ -363,10 +417,13 @@ function StaffManagement() {
 
                                         <td>
                                             <div className="staff-actions">
+
                                                 <button
                                                     type="button"
                                                     title="Edit Staff"
-                                                    onClick={() => handleEdit(member)}
+                                                    onClick={() =>
+                                                        handleEdit(member)
+                                                    }
                                                 >
                                                     <Pencil size={16} />
                                                 </button>
@@ -375,10 +432,13 @@ function StaffManagement() {
                                                     type="button"
                                                     title="Delete Staff"
                                                     className="delete"
-                                                    onClick={() => handleDelete(member)}
+                                                    onClick={() =>
+                                                        handleDelete(member)
+                                                    }
                                                 >
                                                     <Trash2 size={16} />
                                                 </button>
+
                                             </div>
                                         </td>
 
@@ -392,6 +452,7 @@ function StaffManagement() {
 
             </div>
 
+            {/* ADD / EDIT STAFF MODAL */}
             {showForm && (
                 <div
                     className="staff-modal-overlay"
@@ -410,7 +471,10 @@ function StaffManagement() {
                                         ? "Edit Staff"
                                         : "Add New Staff"}
                                 </h3>
-                                <p>Enter staff member details below.</p>
+
+                                <p>
+                                    Enter staff member details below.
+                                </p>
                             </div>
 
                             <button
@@ -423,6 +487,7 @@ function StaffManagement() {
 
                         <form onSubmit={handleSubmit}>
 
+                            {/* STAFF NAME */}
                             <div className="staff-form-group">
                                 <label>Staff Name *</label>
 
@@ -440,6 +505,7 @@ function StaffManagement() {
                                 />
                             </div>
 
+                            {/* PHONE */}
                             <div className="staff-form-group">
                                 <label>Mobile Number</label>
 
@@ -460,6 +526,7 @@ function StaffManagement() {
                                 />
                             </div>
 
+                            {/* ROLE */}
                             <div className="staff-form-group">
                                 <label>Role</label>
 
@@ -472,13 +539,17 @@ function StaffManagement() {
                                         })
                                     }
                                 >
-                                    <option value="waiter">Waiter</option>
-                                    <option value="captain">Captain</option>
-                                    <option value="delivery">Delivery Staff</option>
-                                    <option value="kitchen">Kitchen Staff</option>
+                                    <option value="staff">
+                                        Staff
+                                    </option>
+
+                                    <option value="kitchen_staff">
+                                        Kitchen
+                                    </option>
                                 </select>
                             </div>
 
+                            {/* STATUS */}
                             <div className="staff-form-group">
                                 <label>Staff Status</label>
 
@@ -487,7 +558,8 @@ function StaffManagement() {
                                     onChange={(e) =>
                                         setForm({
                                             ...form,
-                                            is_active: e.target.value === "1",
+                                            is_active:
+                                                e.target.value === "1",
                                         })
                                     }
                                 >
@@ -496,6 +568,7 @@ function StaffManagement() {
                                 </select>
                             </div>
 
+                            {/* FORM ACTIONS */}
                             <div className="staff-modal-actions">
 
                                 <button

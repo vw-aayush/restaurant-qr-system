@@ -1,7 +1,9 @@
+
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 
 import {
+    ChevronDown,
     Eye,
     Pencil,
     Trash2,
@@ -11,6 +13,14 @@ import {
     Save,
     LoaderCircle,
     RefreshCw,
+    Utensils,
+    ShoppingBag,
+    Clock,
+    CreditCard,
+    User,
+    Phone,
+    MapPin,
+    MessageSquare,
 } from "lucide-react";
 
 import api from "../services/api";
@@ -18,7 +28,6 @@ import "./css/AdminOrders.css";
 
 const REFRESH_MS = 5000;
 
-// Status filter tabs
 const STATUS_FILTERS = [
     { key: "all", label: "All" },
     { key: "pending", label: "Pending" },
@@ -28,10 +37,8 @@ const STATUS_FILTERS = [
     { key: "cancelled", label: "Cancelled" },
 ];
 
-// Orders in these statuses can no longer be cancelled
 const NON_CANCELLABLE = ["preparing", "ready", "completed"];
 
-// Extract arrays from common Laravel API response formats
 const getCollection = (response) => {
     let data = response?.data;
 
@@ -42,14 +49,15 @@ const getCollection = (response) => {
     return Array.isArray(data) ? data : [];
 };
 
-// Check payment status
 const isPaid = (order) =>
     String(order?.payment_status || "").toLowerCase() === "paid";
 
-// Preparing, ready and completed orders cannot be cancelled
-const canCancel = (order) => !NON_CANCELLABLE.includes(order?.status);
+const canCancel = (order) =>
+    !NON_CANCELLABLE.includes(order?.status);
 
-// Format date
+const formatPrice = (amount) =>
+    `₹${Number(amount || 0).toFixed(2)}`;
+
 const formatDateTime = (date) => {
     if (!date) return "Not updated yet";
 
@@ -63,6 +71,11 @@ const formatDateTime = (date) => {
     });
 };
 
+const getTableName = (order) =>
+    order.restaurant_table?.table_name ||
+    order.restaurant_table?.table_number ||
+    "N/A";
+
 function AdminOrders() {
     const [orders, setOrders] = useState([]);
     const [counts, setCounts] = useState(null);
@@ -70,6 +83,8 @@ function AdminOrders() {
 
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+
+    const [expandedOrderId, setExpandedOrderId] = useState(null);
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [editingOrder, setEditingOrder] = useState(null);
 
@@ -90,61 +105,63 @@ function AdminOrders() {
         items: [],
     });
 
-    // Fetch latest orders from shared database
-    const fetchOrders = useCallback(
-        async (manual = false) => {
-            try {
-                if (manual) setRefreshing(true);
+    // Fetch orders
+    const fetchOrders = useCallback(async (manual = false) => {
+        try {
+            if (manual) setRefreshing(true);
 
-                const response = await api.get("/admin/orders", {
-                    params:
-                        statusFilter === "all"
-                            ? {}
-                            : { status: statusFilter },
-                });
+            const response = await api.get("/admin/orders", {
+                params:
+                    statusFilter === "all"
+                        ? {}
+                        : { status: statusFilter },
+            });
 
-                const data = getCollection(response);
+            const data = getCollection(response);
 
-                setOrders(data);
-                setCounts(response?.data?.counts || null);
-                setLastUpdated(new Date());
+            setOrders(data);
+            setCounts(response?.data?.counts || null);
+            setLastUpdated(new Date());
 
-                // Keep View modal synced with latest order data
-                setSelectedOrder((previous) => {
-                    if (!previous) return null;
+            setSelectedOrder((previous) => {
+                if (!previous) return null;
 
-                    return (
-                        data.find(
-                            (order) => Number(order.id) === Number(previous.id)
-                        ) || previous
-                    );
-                });
+                return (
+                    data.find(
+                        (order) => Number(order.id) === Number(previous.id)
+                    ) || previous
+                );
+            });
 
-                // Keep Edit modal's order reference updated
-                setEditingOrder((previous) => {
-                    if (!previous) return null;
+            setEditingOrder((previous) => {
+                if (!previous) return null;
 
-                    return (
-                        data.find(
-                            (order) => Number(order.id) === Number(previous.id)
-                        ) || previous
-                    );
-                });
-            } catch (error) {
-                console.error("Fetch orders error:", error);
+                return (
+                    data.find(
+                        (order) => Number(order.id) === Number(previous.id)
+                    ) || previous
+                );
+            });
+        } catch (error) {
+            console.error("Fetch orders error:", error);
 
-                if (manual) {
-                    toast.error("Failed to refresh orders.");
-                }
-            } finally {
-                setLoading(false);
-                setRefreshing(false);
+            if (manual) {
+                toast.error("Failed to refresh orders.");
             }
-        },
-        [statusFilter]
-    );
+        } finally {
+            setLoading(false);
+            setRefreshing(false);
+        }
+    }, [statusFilter]);
 
-    // Two-way shared status update (same API as Kitchen Display)
+    // Expand / collapse order
+    const toggleOrderDetails = (orderId) => {
+        setExpandedOrderId((previous) =>
+            previous === orderId ? null : orderId
+        );
+    };
+
+    // Update order status
     const updateStatus = async (order, status) => {
         if (updatingStatusId !== null) return;
 
@@ -152,7 +169,7 @@ function AdminOrders() {
             toast.error(
                 order.status === "completed"
                     ? "Completed orders cannot be cancelled."
-                    : "Orders that are being prepared cannot be cancelled."
+                    : "Orders being prepared cannot be cancelled."
             );
             return;
         }
@@ -165,8 +182,6 @@ function AdminOrders() {
             });
 
             toast.success("Order status updated successfully!");
-
-            // Immediately fetch the latest shared status
             await fetchOrders();
         } catch (error) {
             console.error("Update status error:", error);
@@ -182,7 +197,7 @@ function AdminOrders() {
         }
     };
 
-    // Auto-refresh every 5 seconds (also reloads when the filter changes)
+    // Auto refresh
     useEffect(() => {
         fetchOrders();
 
@@ -193,13 +208,11 @@ function AdminOrders() {
         return () => clearInterval(interval);
     }, [fetchOrders]);
 
-    // Orders shown in the table (extra safety if the API ignores the filter)
     const visibleOrders =
         statusFilter === "all"
             ? orders
             : orders.filter((order) => order.status === statusFilter);
 
-    // Tab counts: use server counts, otherwise count the loaded orders
     const getCount = (key) => {
         if (counts && counts[key] !== undefined) {
             return counts[key];
@@ -225,11 +238,8 @@ function AdminOrders() {
                 api.get("/food-items"),
             ]);
 
-            const tableData = getCollection(tableResponse);
-            const foodData = getCollection(foodResponse);
-
-            setTables(tableData);
-            setFoodItems(foodData);
+            setTables(getCollection(tableResponse));
+            setFoodItems(getCollection(foodResponse));
 
             setEditForm({
                 customer_name: order.customer_name || "",
@@ -254,7 +264,6 @@ function AdminOrders() {
         }
     };
 
-    // Handle customer form changes
     const handleFormChange = (e) => {
         const { name, value } = e.target;
 
@@ -264,21 +273,16 @@ function AdminOrders() {
         }));
     };
 
-    // Add food item
     const addItem = () => {
         setEditForm((previous) => ({
             ...previous,
             items: [
                 ...previous.items,
-                {
-                    food_item_id: "",
-                    quantity: 1,
-                },
+                { food_item_id: "", quantity: 1 },
             ],
         }));
     };
 
-    // Remove food item
     const removeItem = (index) => {
         setEditForm((previous) => ({
             ...previous,
@@ -288,7 +292,6 @@ function AdminOrders() {
         }));
     };
 
-    // Update food item
     const updateItem = (index, field, value) => {
         setEditForm((previous) => ({
             ...previous,
@@ -300,7 +303,6 @@ function AdminOrders() {
         }));
     };
 
-    // Calculate total
     const calculateTotal = () => {
         return editForm.items.reduce((total, item) => {
             const food = foodItems.find(
@@ -310,12 +312,14 @@ function AdminOrders() {
 
             if (!food) return total;
 
-            return total +
-                Number(food.price) * Number(item.quantity || 0);
+            return (
+                total +
+                Number(food.price) * Number(item.quantity || 0)
+            );
         }, 0);
     };
 
-    // Save updated order
+    // Save edited order
     const saveOrder = async (e) => {
         e.preventDefault();
 
@@ -382,7 +386,6 @@ function AdminOrders() {
 
             toast.success("Order updated successfully!");
             setEditingOrder(null);
-
             await fetchOrders();
         } catch (error) {
             console.error("Update order error:", error);
@@ -426,6 +429,10 @@ function AdminOrders() {
                 setSelectedOrder(null);
             }
 
+            if (expandedOrderId === order.id) {
+                setExpandedOrderId(null);
+            }
+
             await fetchOrders();
         } catch (error) {
             console.error("Delete order error:", error);
@@ -442,7 +449,7 @@ function AdminOrders() {
     if (loading) {
         return (
             <div className="admin-orders-loading">
-                <LoaderCircle size={28} className="orders-spinner" />
+                <LoaderCircle size={30} className="orders-spinner" />
                 <p>Loading orders...</p>
             </div>
         );
@@ -455,7 +462,7 @@ function AdminOrders() {
             <div className="orders-page-header">
                 <div>
                     <h2>Order Management</h2>
-                    <p>Manage all restaurant customer orders.</p>
+                    <p>Manage and track all restaurant customer orders.</p>
 
                     {lastUpdated && (
                         <small>
@@ -486,13 +493,11 @@ function AdminOrders() {
             </div>
 
             {/* STATUS FILTERS */}
-            <div className="orders-filters" role="tablist">
+            <div className="orders-filters">
                 {STATUS_FILTERS.map((item) => (
                     <button
                         key={item.key}
                         type="button"
-                        role="tab"
-                        aria-selected={statusFilter === item.key}
                         className={`orders-filter ${item.key} ${
                             statusFilter === item.key ? "active" : ""
                         }`}
@@ -504,169 +509,418 @@ function AdminOrders() {
                 ))}
             </div>
 
-            {/* ORDERS TABLE */}
-            <div className="orders-table-wrapper">
-                <table className="orders-table">
-                    <thead>
-                        <tr>
-                            <th>Order ID</th>
-                            <th>Customer</th>
-                            <th>Phone</th>
-                            <th>Table</th>
-                            <th>Items</th>
-                            <th>Total</th>
-                            <th>Payment</th>
-                            <th>Status</th>
-                            <th>Update Status</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
+            {/* ORDER ACCORDION LIST */}
+            <div className="orders-accordion-list">
+                {visibleOrders.length === 0 ? (
+                    <div className="orders-empty-state">
+                        <ShoppingBag size={38} />
+                        <h3>No Orders Found</h3>
+                        <p>
+                            {statusFilter === "all"
+                                ? "Customer orders will appear here."
+                                : `No ${statusFilter} orders found.`}
+                        </p>
+                    </div>
+                ) : (
+                    visibleOrders.map((order) => {
+                        const isExpanded =
+                            expandedOrderId === order.id;
 
-                    <tbody>
-                        {visibleOrders.length === 0 ? (
-                            <tr>
-                                <td colSpan="10">
-                                    {statusFilter === "all"
-                                        ? "No orders found."
-                                        : `No ${statusFilter} orders found.`}
-                                </td>
-                            </tr>
-                        ) : (
-                            visibleOrders.map((order) => (
-                                <tr key={order.id}>
-                                    <td>#{order.id}</td>
+                        const extraItems =
+                            order.extra_items || order.extraItems || [];
 
-                                    <td>{order.customer_name || "N/A"}</td>
+                        return (
+                            <div
+                                className={`order-accordion-card ${
+                                    isExpanded ? "expanded" : ""
+                                }`}
+                                key={order.id}
+                            >
+                                {/* CLICKABLE ORDER HEADER */}
+                                <div
+                                    className="order-accordion-header"
+                                    role="button"
+                                    tabIndex={0}
+                                    aria-expanded={isExpanded}
+                                    onClick={() =>
+                                        toggleOrderDetails(order.id)
+                                    }
+                                    onKeyDown={(e) => {
+                                        if (
+                                            e.key === "Enter" ||
+                                            e.key === " "
+                                        ) {
+                                            e.preventDefault();
+                                            toggleOrderDetails(order.id);
+                                        }
+                                    }}
+                                >
+                                    <div className="order-card-main">
+                                        <div className="order-card-id">
+                                            <span>ORDER</span>
+                                            <strong>#{order.id}</strong>
+                                        </div>
 
-                                    <td>{order.customer_phone || "N/A"}</td>
+                                        <div className="order-card-customer">
+                                            <div className="order-card-icon">
+                                                <User size={17} />
+                                            </div>
+                                            <div>
+                                                <strong>
+                                                    {order.customer_name || "N/A"}
+                                                </strong>
+                                                <small>
+                                                    {order.customer_phone || "N/A"}
+                                                </small>
+                                            </div>
+                                        </div>
 
-                                    <td>
-                                        {order.restaurant_table?.table_name ||
-                                            order.restaurant_table?.table_number ||
-                                            "N/A"}
-                                    </td>
+                                        <div className="order-card-table">
+                                            <MapPin size={16} />
+                                            <span>{getTableName(order)}</span>
+                                        </div>
 
-                                    <td>
-                                        {order.items?.length ? (
-                                            order.items.map((item) => (
-                                                <div key={item.id}>
-                                                    {item.item_name} × {item.quantity}
-                                                </div>
-                                            ))
-                                        ) : "No items"}
-                                    </td>
+                                        <div className="order-card-items-count">
+                                            <ShoppingBag size={16} />
+                                            <span>
+                                                {(order.items?.length || 0) +
+                                                    extraItems.length} items
+                                            </span>
+                                        </div>
 
-                                    <td>
-                                        ₹{Number(order.total_amount || 0).toFixed(2)}
-                                    </td>
+                                        <div className="order-card-total">
+                                            <small>ORDER TOTAL</small>
+                                            <strong>
+                                                {formatPrice(order.total_amount)}
+                                            </strong>
+                                        </div>
 
-                                    <td>
                                         <span
-                                            className={`payment-status ${
-                                                isPaid(order) ? "paid" : "unpaid"
-                                            }`}
+                                            className={`order-status ${order.status}`}
                                         >
-                                            {order.payment_status || "Pending"}
-                                        </span>
-                                    </td>
-
-                                    <td>
-                                        <span className={`order-status ${order.status}`}>
                                             {order.status}
                                         </span>
-                                    </td>
 
-                                    <td>
-                                        <select
-                                            value={order.status || "pending"}
-                                            disabled={updatingStatusId === order.id}
-                                            onChange={(e) =>
-                                                updateStatus(order, e.target.value)
-                                            }
+                                        <div
+                                            className={`order-expand-icon ${
+                                                isExpanded ? "active" : ""
+                                            }`}
                                         >
-                                            <option value="pending">Pending</option>
-                                            <option value="preparing">Preparing</option>
-                                            <option value="ready">Ready</option>
-                                            <option value="completed">Completed</option>
-                                            <option
-                                                value="cancelled"
-                                                disabled={
-                                                    !canCancel(order) &&
-                                                    order.status !== "cancelled"
-                                                }
-                                            >
-                                                Cancelled
-                                            </option>
-                                        </select>
+                                            <ChevronDown size={20} />
+                                        </div>
+                                    </div>
+                                </div>
 
-                                        {updatingStatusId === order.id && (
-                                            <small> Updating...</small>
-                                        )}
-                                    </td>
+                                {/* EXPANDED DETAILS */}
+                                {isExpanded && (
+                                    <div className="order-accordion-body">
 
-                                    <td>
-                                        <div className="order-action-buttons">
-                                            <button
-                                                type="button"
-                                                className="order-view-btn"
-                                                title="View Details"
-                                                onClick={() => setSelectedOrder(order)}
-                                            >
-                                                <Eye size={15} />
-                                                <span>View</span>
-                                            </button>
+                                        <div className="order-details-top">
+                                            <div>
+                                                <h3>
+                                                    Order Details #{order.id}
+                                                </h3>
+                                                <p>
+                                                    Complete customer order
+                                                    information
+                                                </p>
+                                            </div>
 
-                                            <button
-                                                type="button"
-                                                className="order-edit-btn"
-                                                title={
-                                                    isPaid(order)
-                                                        ? "Paid orders cannot be edited"
-                                                        : "Edit Order"
-                                                }
-                                                disabled={isPaid(order)}
-                                                onClick={() => openEditModal(order)}
-                                            >
-                                                <Pencil size={15} />
-                                                <span>Edit</span>
-                                            </button>
+                                            <div className="order-detail-actions">
+                                                <button
+                                                    type="button"
+                                                    className="order-view-btn"
+                                                    onClick={() =>
+                                                        setSelectedOrder(order)
+                                                    }
+                                                >
+                                                    <Eye size={15} />
+                                                    View
+                                                </button>
 
-                                            <button
-                                                type="button"
-                                                className="order-delete-btn"
-                                                title={
-                                                    isPaid(order)
-                                                        ? "Paid orders cannot be deleted"
-                                                        : "Delete Order"
-                                                }
-                                                disabled={
-                                                    isPaid(order) ||
-                                                    deletingId === order.id
-                                                }
-                                                onClick={() => deleteOrder(order)}
-                                            >
-                                                {deletingId === order.id ? (
+                                                <button
+                                                    type="button"
+                                                    className="order-edit-btn"
+                                                    disabled={isPaid(order)}
+                                                    onClick={() =>
+                                                        openEditModal(order)
+                                                    }
+                                                >
+                                                    <Pencil size={15} />
+                                                    Edit
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    className="order-delete-btn"
+                                                    disabled={
+                                                        isPaid(order) ||
+                                                        deletingId === order.id
+                                                    }
+                                                    onClick={() =>
+                                                        deleteOrder(order)
+                                                    }
+                                                >
+                                                    {deletingId === order.id ? (
+                                                        <LoaderCircle
+                                                            size={15}
+                                                            className="orders-spinner"
+                                                        />
+                                                    ) : (
+                                                        <Trash2 size={15} />
+                                                    )}
+                                                    Delete
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <div className="order-detail-grid">
+
+                                            {/* CUSTOMER */}
+                                            <div className="order-detail-box">
+                                                <h4>
+                                                    <User size={16} />
+                                                    Customer Information
+                                                </h4>
+
+                                                <div className="order-info-row">
+                                                    <span>Name</span>
+                                                    <strong>
+                                                        {order.customer_name || "N/A"}
+                                                    </strong>
+                                                </div>
+
+                                                <div className="order-info-row">
+                                                    <span>Phone</span>
+                                                    <strong>
+                                                        {order.customer_phone || "N/A"}
+                                                    </strong>
+                                                </div>
+
+                                                <div className="order-info-row">
+                                                    <span>Table</span>
+                                                    <strong>
+                                                        {getTableName(order)}
+                                                    </strong>
+                                                </div>
+                                            </div>
+
+                                            {/* FOOD ITEMS */}
+                                            <div className="order-detail-box">
+                                                <h4>
+                                                    <Utensils size={16} />
+                                                    Food Items
+                                                </h4>
+
+                                                {order.items?.length ? (
+                                                    order.items.map((item) => (
+                                                        <div
+                                                            className="order-detail-product"
+                                                            key={item.id}
+                                                        >
+                                                            <div>
+                                                                <strong>
+                                                                    {item.item_name}
+                                                                </strong>
+                                                                <small>
+                                                                    {formatPrice(item.price)}
+                                                                    {" × "}
+                                                                    {item.quantity}
+                                                                </small>
+                                                            </div>
+
+                                                            <strong>
+                                                                {formatPrice(item.subtotal)}
+                                                            </strong>
+                                                        </div>
+                                                    ))
+                                                ) : (
+                                                    <p className="order-no-data">
+                                                        No food items.
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            {/* EXTRA ITEMS */}
+                                            <div className="order-detail-box">
+                                                <h4>
+                                                    <ShoppingBag size={16} />
+                                                    Extra Items
+                                                </h4>
+
+                                                {extraItems.length ? (
+                                                    extraItems.map((item) => (
+                                                        <div
+                                                            className="order-detail-product extra"
+                                                            key={item.id}
+                                                        >
+                                                            <div>
+                                                                <strong>
+                                                                    {item.item_name}
+                                                                </strong>
+                                                                <small>
+                                                                    {formatPrice(item.price)}
+                                                                    {" × "}
+                                                                    {item.quantity}
+                                                                </small>
+                                                            </div>
+
+                                                            <strong>
+                                                                {formatPrice(item.subtotal)}
+                                                            </strong>
+                                                        </div>
+                                                    ))
+                                                ) : (
+                                                    <p className="order-no-data">
+                                                        No extra items.
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            {/* SPECIAL INSTRUCTIONS */}
+                                            <div className="order-detail-box">
+                                                <h4>
+                                                    <MessageSquare size={16} />
+                                                    Special Instructions
+                                                </h4>
+
+                                                <p className="order-instructions">
+                                                    {order.special_instructions ||
+                                                        "No special instructions."}
+                                                </p>
+                                            </div>
+
+                                            {/* PAYMENT */}
+                                            <div className="order-detail-box">
+                                                <h4>
+                                                    <CreditCard size={16} />
+                                                    Payment Information
+                                                </h4>
+
+                                                <div className="order-info-row">
+                                                    <span>Payment Method</span>
+                                                    <strong>
+                                                        {order.payment_method || "N/A"}
+                                                    </strong>
+                                                </div>
+
+                                                <div className="order-info-row">
+                                                    <span>Payment Status</span>
+                                                    <strong
+                                                        className={
+                                                            isPaid(order)
+                                                                ? "text-success"
+                                                                : "text-warning"
+                                                        }
+                                                    >
+                                                        {order.payment_status || "Pending"}
+                                                    </strong>
+                                                </div>
+
+                                                <div className="order-grand-total">
+                                                    <span>Grand Total</span>
+                                                    <strong>
+                                                        {formatPrice(order.total_amount)}
+                                                    </strong>
+                                                </div>
+                                            </div>
+
+                                            {/* TIMELINE */}
+                                            <div className="order-detail-box">
+                                                <h4>
+                                                    <Clock size={16} />
+                                                    Order Timeline
+                                                </h4>
+
+                                                <div className="order-info-row">
+                                                    <span>Order Placed</span>
+                                                    <strong>
+                                                        {formatDateTime(order.created_at)}
+                                                    </strong>
+                                                </div>
+
+                                                <div className="order-info-row">
+                                                    <span>Preparing</span>
+                                                    <strong>
+                                                        {formatDateTime(order.preparing_at)}
+                                                    </strong>
+                                                </div>
+
+                                                <div className="order-info-row">
+                                                    <span>Ready</span>
+                                                    <strong>
+                                                        {formatDateTime(order.ready_at)}
+                                                    </strong>
+                                                </div>
+
+                                                <div className="order-info-row">
+                                                    <span>Completed</span>
+                                                    <strong>
+                                                        {formatDateTime(order.completed_at)}
+                                                    </strong>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* STATUS UPDATE */}
+                                        <div className="order-status-update">
+                                            <div>
+                                                <strong>Update Order Status</strong>
+                                                <small>
+                                                    Current status: {order.status}
+                                                </small>
+                                            </div>
+
+                                            <div className="order-status-control">
+                                                <select
+                                                    value={order.status || "pending"}
+                                                    disabled={
+                                                        updatingStatusId === order.id
+                                                    }
+                                                    onChange={(e) =>
+                                                        updateStatus(
+                                                            order,
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                >
+                                                    <option value="pending">
+                                                        Pending
+                                                    </option>
+                                                    <option value="preparing">
+                                                        Preparing
+                                                    </option>
+                                                    <option value="ready">
+                                                        Ready
+                                                    </option>
+                                                    <option value="completed">
+                                                        Completed
+                                                    </option>
+                                                    <option
+                                                        value="cancelled"
+                                                        disabled={
+                                                            !canCancel(order) &&
+                                                            order.status !== "cancelled"
+                                                        }
+                                                    >
+                                                        Cancelled
+                                                    </option>
+                                                </select>
+
+                                                {updatingStatusId === order.id && (
                                                     <LoaderCircle
-                                                        size={15}
+                                                        size={17}
                                                         className="orders-spinner"
                                                     />
-                                                ) : (
-                                                    <Trash2 size={15} />
                                                 )}
-
-                                                <span>
-                                                    {deletingId === order.id
-                                                        ? "Deleting"
-                                                        : "Delete"}
-                                                </span>
-                                            </button>
+                                            </div>
                                         </div>
-                                    </td>
-                                </tr>
-                            ))
-                        )}
-                    </tbody>
-                </table>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })
+                )}
             </div>
 
             {/* VIEW ORDER MODAL */}
@@ -701,79 +955,74 @@ function AdminOrders() {
 
                         <p>
                             <strong>Table:</strong>
-                            <span>
-                                {selectedOrder.restaurant_table?.table_name ||
-                                    selectedOrder.restaurant_table?.table_number ||
-                                    "N/A"}
-                            </span>
+                            <span>{getTableName(selectedOrder)}</span>
                         </p>
 
                         <p>
                             <strong>Status:</strong>
-                            <span className={`order-status ${selectedOrder.status}`}>
+                            <span
+                                className={`order-status ${selectedOrder.status}`}
+                            >
                                 {selectedOrder.status}
                             </span>
                         </p>
 
                         <p>
                             <strong>Payment Method:</strong>
-                            <span>{selectedOrder.payment_method || "N/A"}</span>
+                            <span>
+                                {selectedOrder.payment_method || "N/A"}
+                            </span>
                         </p>
 
                         <p>
                             <strong>Payment Status:</strong>
-                            <span>{selectedOrder.payment_status || "Pending"}</span>
+                            <span>
+                                {selectedOrder.payment_status || "Pending"}
+                            </span>
                         </p>
 
-                        <h3>Ordered Items</h3>
+                        <h3>Food Items</h3>
 
                         {selectedOrder.items?.map((item) => (
-                            <div key={item.id} className="order-detail-item">
+                            <div className="order-detail-item" key={item.id}>
                                 <span>
                                     {item.item_name} × {item.quantity}
                                 </span>
-                                <span>
-                                    ₹{Number(item.subtotal || 0).toFixed(2)}
-                                </span>
+                                <strong>
+                                    {formatPrice(item.subtotal)}
+                                </strong>
                             </div>
                         ))}
+
+                        <h3>Extra Items</h3>
+
+                        {(selectedOrder.extra_items ||
+                            selectedOrder.extraItems ||
+                            []).map((item) => (
+                            <div
+                                className="order-detail-item"
+                                key={item.id}
+                            >
+                                <span>
+                                    {item.item_name} × {item.quantity}
+                                </span>
+                                <strong>
+                                    {formatPrice(item.subtotal)}
+                                </strong>
+                            </div>
+                        ))}
+
+                        <h3>Special Instructions</h3>
+                        <p className="order-modal-instructions">
+                            {selectedOrder.special_instructions ||
+                                "No special instructions."}
+                        </p>
 
                         <div className="order-detail-total">
                             <span>Total Amount</span>
                             <strong>
-                                ₹{Number(selectedOrder.total_amount || 0).toFixed(2)}
+                                {formatPrice(selectedOrder.total_amount)}
                             </strong>
-                        </div>
-
-                        <h3>Order Timeline</h3>
-
-                        <div className="admin-order-timeline">
-                            <p>
-                                <strong>Order Placed:</strong>
-                                {formatDateTime(selectedOrder.created_at)}
-                            </p>
-
-                            <p>
-                                <strong>Preparing:</strong>
-                                {formatDateTime(selectedOrder.preparing_at)}
-                            </p>
-
-                            <p>
-                                <strong>Estimated Time:</strong>
-                                {selectedOrder.estimated_preparation_minutes
-                                    ? `${selectedOrder.estimated_preparation_minutes} Minutes`
-                                    : "Not specified"}
-                            </p>
-
-                            <p>
-                                <strong>Ready:</strong>
-                                {formatDateTime(selectedOrder.ready_at)}
-                            </p>
-
-                            <p>
-                                <strong>Completed:</strong>
-                                {formatDateTime(selectedOrder.completed_at)}
-                            </p>
                         </div>
                     </div>
                 </div>
@@ -835,7 +1084,10 @@ function AdminOrders() {
                                     <option value="">Select Table</option>
 
                                     {tables.map((table) => (
-                                        <option key={table.id} value={table.id}>
+                                        <option
+                                            key={table.id}
+                                            value={table.id}
+                                        >
                                             {table.table_name ||
                                                 `Table ${table.table_number}`}
                                         </option>
@@ -845,6 +1097,7 @@ function AdminOrders() {
 
                             <div className="order-edit-items-header">
                                 <h3>Food Items</h3>
+
                                 <button
                                     type="button"
                                     onClick={addItem}
@@ -858,11 +1111,15 @@ function AdminOrders() {
                             {editForm.items.map((item, index) => {
                                 const selectedFood = foodItems.find(
                                     (food) =>
-                                        String(food.id) === String(item.food_item_id)
+                                        String(food.id) ===
+                                        String(item.food_item_id)
                                 );
 
                                 return (
-                                    <div className="order-edit-item-row" key={index}>
+                                    <div
+                                        className="order-edit-item-row"
+                                        key={index}
+                                    >
                                         <select
                                             value={item.food_item_id}
                                             onChange={(e) =>
@@ -874,17 +1131,24 @@ function AdminOrders() {
                                             }
                                             required
                                         >
-                                            <option value="">Select Food Item</option>
+                                            <option value="">
+                                                Select Food Item
+                                            </option>
 
                                             {foodItems
-                                                .filter((food) =>
-                                                    Boolean(food.is_available) ||
-                                                    String(food.id) === String(item.food_item_id)
+                                                .filter(
+                                                    (food) =>
+                                                        Boolean(food.is_available) ||
+                                                        String(food.id) ===
+                                                        String(item.food_item_id)
                                                 )
                                                 .map((food) => (
-                                                    <option key={food.id} value={food.id}>
-                                                        {food.name} - ₹
-                                                        {Number(food.price).toFixed(2)}
+                                                    <option
+                                                        key={food.id}
+                                                        value={food.id}
+                                                    >
+                                                        {food.name} -{" "}
+                                                        {formatPrice(food.price)}
                                                     </option>
                                                 ))}
                                         </select>
@@ -892,12 +1156,17 @@ function AdminOrders() {
                                         <div className="order-quantity-control">
                                             <button
                                                 type="button"
-                                                disabled={Number(item.quantity) <= 1}
+                                                disabled={
+                                                    Number(item.quantity) <= 1
+                                                }
                                                 onClick={() =>
                                                     updateItem(
                                                         index,
                                                         "quantity",
-                                                        Math.max(1, Number(item.quantity) - 1)
+                                                        Math.max(
+                                                            1,
+                                                            Number(item.quantity) - 1
+                                                        )
                                                     )
                                                 }
                                             >
@@ -908,12 +1177,17 @@ function AdminOrders() {
 
                                             <button
                                                 type="button"
-                                                disabled={Number(item.quantity) >= 100}
+                                                disabled={
+                                                    Number(item.quantity) >= 100
+                                                }
                                                 onClick={() =>
                                                     updateItem(
                                                         index,
                                                         "quantity",
-                                                        Math.min(100, Number(item.quantity) + 1)
+                                                        Math.min(
+                                                            100,
+                                                            Number(item.quantity) + 1
+                                                        )
                                                     )
                                                 }
                                             >
@@ -922,13 +1196,12 @@ function AdminOrders() {
                                         </div>
 
                                         <strong>
-                                            ₹
-                                            {selectedFood
-                                                ? (
-                                                    Number(selectedFood.price) *
-                                                    Number(item.quantity)
-                                                ).toFixed(2)
-                                                : "0.00"}
+                                            {formatPrice(
+                                                selectedFood
+                                                    ? Number(selectedFood.price) *
+                                                        Number(item.quantity)
+                                                    : 0
+                                            )}
                                         </strong>
 
                                         <button
@@ -950,9 +1223,17 @@ function AdminOrders() {
                             )}
 
                             <div className="order-edit-total">
-                                <span>Updated Total</span>
-                                <strong>₹{calculateTotal().toFixed(2)}</strong>
+                                <span>Updated Food Total</span>
+                                <strong>
+                                    {formatPrice(calculateTotal())}
+                                </strong>
                             </div>
+
+                            <p className="order-edit-note">
+                                Note: This edit form currently updates Food
+                                Items only. Existing Extra Items are not
+                                modified by this form.
+                            </p>
 
                             <div className="order-edit-actions">
                                 <button
@@ -993,7 +1274,10 @@ function AdminOrders() {
             {/* EDIT DATA LOADING */}
             {loadingEditData && (
                 <div className="order-edit-loading">
-                    <LoaderCircle size={26} className="orders-spinner" />
+                    <LoaderCircle
+                        size={26}
+                        className="orders-spinner"
+                    />
                     <span>Loading edit data...</span>
                 </div>
             )}

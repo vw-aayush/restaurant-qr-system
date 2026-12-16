@@ -1,5 +1,7 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+
 import {
     Check,
     Clock,
@@ -11,6 +13,8 @@ import {
     RefreshCw,
     AlertCircle,
     Receipt,
+    MessageSquareText,
+    Sparkles,
 } from "lucide-react";
 
 import api, { errorMessage } from "../services/api";
@@ -162,7 +166,6 @@ const CustomerOrderTracking = () => {
                 <div className="tracking-error">
                     <AlertCircle size={42} />
                     <h2>Order not found</h2>
-                    {/* <p>{error}</p> */}
 
                     <button onClick={() => fetchOrder(true)}>
                         Try Again
@@ -178,6 +181,8 @@ const CustomerOrderTracking = () => {
     const currentStep = STATUS_ORDER[status] ?? -1;
 
     const items = order.items || [];
+    const extraItems = order.extra_items || order.extraItems || [];
+
     const table = order.restaurant_table || order.restaurantTable || {};
 
     const orderToken = table.qr_token || order.table_token || "";
@@ -227,8 +232,33 @@ const CustomerOrderTracking = () => {
     const currentMessage =
         statusMessages[status] || statusMessages.pending;
 
-    const totalQuantity = items.reduce(
+    const foodQuantity = items.reduce(
         (total, item) => total + Number(item.quantity || 0),
+        0
+    );
+
+    const extraQuantity = extraItems.reduce(
+        (total, item) => total + Number(item.quantity || 0),
+        0
+    );
+
+    const totalQuantity = foodQuantity + extraQuantity;
+
+    const foodTotal = items.reduce(
+        (total, item) =>
+            total + Number(
+                item.subtotal ??
+                Number(item.price || 0) * Number(item.quantity || 0)
+            ),
+        0
+    );
+
+    const extraTotal = extraItems.reduce(
+        (total, item) =>
+            total + Number(
+                item.subtotal ??
+                Number(item.price || 0) * Number(item.quantity || 0)
+            ),
         0
     );
 
@@ -330,9 +360,7 @@ const CustomerOrderTracking = () => {
                             <div className="estimate-box">
                                 <span>Estimated Preparation Time</span>
 
-                                <h2>
-                                    {estimatedMinutes} Minutes
-                                </h2>
+                                <h2>{estimatedMinutes} Minutes</h2>
 
                                 <small>
                                     {status === "completed"
@@ -485,49 +513,136 @@ const CustomerOrderTracking = () => {
 
                     <div className="tracking-items">
 
-                        {items.length > 0 ? (
-                            items.map((item) => (
-                                <div className="tracking-item" key={item.id}>
-
-                                    <div className="tracking-item-details">
-                                        <span className="tracking-item-quantity">
-                                            {item.quantity}×
-                                        </span>
-
-                                        <div>
-                                            <strong>
-                                                {item.item_name ||
-                                                    item.food_item?.name ||
-                                                    "Food Item"}
-                                            </strong>
-
-                                            <small>
-                                                {formatMoney(item.price)} each
-                                            </small>
-                                        </div>
-                                    </div>
-
-                                    <strong className="tracking-item-price">
-                                        {formatMoney(
-                                            item.subtotal ??
-                                            Number(item.price || 0) *
-                                            Number(item.quantity || 0)
-                                        )}
-                                    </strong>
-
+                        {/* Food Items */}
+                        {items.length > 0 && (
+                            <>
+                                <div className="tracking-subheading">
+                                    <Utensils size={16} />
+                                    Food Items
                                 </div>
-                            ))
-                        ) : (
+
+                                {items.map((item) => (
+                                    <div
+                                        className="tracking-item"
+                                        key={`food-${item.id}`}
+                                    >
+
+                                        <div className="tracking-item-details">
+                                            <span className="tracking-item-quantity">
+                                                {item.quantity}×
+                                            </span>
+
+                                            <div>
+                                                <strong>
+                                                    {item.item_name ||
+                                                        item.food_item?.name ||
+                                                        "Food Item"}
+                                                </strong>
+
+                                                <small>
+                                                    {formatMoney(item.price)} each
+                                                </small>
+                                            </div>
+                                        </div>
+
+                                        <strong className="tracking-item-price">
+                                            {formatMoney(
+                                                item.subtotal ??
+                                                Number(item.price || 0) *
+                                                Number(item.quantity || 0)
+                                            )}
+                                        </strong>
+
+                                    </div>
+                                ))}
+                            </>
+                        )}
+
+                        {/* Extra Items */}
+                        {extraItems.length > 0 && (
+                            <>
+                                <div className="tracking-subheading extra">
+                                    <Sparkles size={16} />
+                                    Extra Items
+                                </div>
+
+                                {extraItems.map((item) => (
+                                    <div
+                                        className="tracking-item tracking-extra-item"
+                                        key={`extra-${item.id}`}
+                                    >
+
+                                        <div className="tracking-item-details">
+                                            <span className="tracking-item-quantity">
+                                                {item.quantity}×
+                                            </span>
+
+                                            <div>
+                                                <strong>
+                                                    {item.item_name ||
+                                                        item.extra_item?.name ||
+                                                        "Extra Item"}
+                                                </strong>
+
+                                                <small>
+                                                    {formatMoney(item.price)} each
+                                                </small>
+                                            </div>
+                                        </div>
+
+                                        <strong className="tracking-item-price">
+                                            {formatMoney(
+                                                item.subtotal ??
+                                                Number(item.price || 0) *
+                                                Number(item.quantity || 0)
+                                            )}
+                                        </strong>
+
+                                    </div>
+                                ))}
+                            </>
+                        )}
+
+                        {items.length === 0 && extraItems.length === 0 && (
                             <p>No order items found.</p>
                         )}
 
                     </div>
 
+                    {/* Special Instructions */}
+                    {order.special_instructions && (
+                        <div className="tracking-special-instructions">
+                            <div className="tracking-instruction-heading">
+                                <MessageSquareText size={18} />
+                                <strong>Special Instructions</strong>
+                            </div>
+
+                            <p>{order.special_instructions}</p>
+                        </div>
+                    )}
+
+                    {/* Total */}
                     <div className="tracking-summary-total">
+
+                        {extraItems.length > 0 && (
+                            <>
+                                <div className="tracking-total-row">
+                                    <span>Food subtotal</span>
+                                    <strong>{formatMoney(foodTotal)}</strong>
+                                </div>
+
+                                <div className="tracking-total-row">
+                                    <span>Extra items subtotal</span>
+                                    <strong>{formatMoney(extraTotal)}</strong>
+                                </div>
+                            </>
+                        )}
+
                         <div>
                             <span>Total ({totalQuantity} items)</span>
                             <strong>{formatMoney(order.total_amount)}</strong>
                         </div>
+
                     </div>
 
                 </section>

@@ -106,7 +106,7 @@ function Dashboard() {
                         <ChefHat size={16} /> Kitchen Display
                     </a>
                     <Link className="primary-button" to="/staff-orders" style={{ textDecoration: "none" }}>
-                        <Users size={16} /> Staff Management
+                        <Users size={16} /> Staff Orders
                     </Link>
                     {role === "staff" && (
                         <Link className="primary-button" to="/staff-orders" style={{ textDecoration: "none" }}>

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class RestaurantTable extends Model
 {
@@ -12,4 +13,12 @@ class RestaurantTable extends Model
         'qr_token',
         'status',
     ];
+
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(
+            RestaurantTableSession::class,
+            'table_id'
+        );
+    }
 }

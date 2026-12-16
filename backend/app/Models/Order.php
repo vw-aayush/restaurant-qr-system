@@ -5,15 +5,18 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Order extends Model
 {
     protected $fillable = [
         'table_id',
+        'session_id',
         'customer_name',
         'customer_phone',
         'total_amount',
         'status',
+        'special_instructions',
         'preparing_at',
         'ready_at',
         'completed_at',
@@ -31,6 +34,11 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function extraItems(): HasMany
+    {
+        return $this->hasMany(OrderExtraItem::class);
+    }
+
     public function restaurantTable(): BelongsTo
     {
         return $this->belongsTo(RestaurantTable::class, 'table_id');
@@ -39,6 +47,16 @@ class Order extends Model
     public function staff(): BelongsTo
     {
         return $this->belongsTo(Staff::class, 'picked_up_by');
+    }
+
+    public function session(): BelongsTo
+    {
+        return $this->belongsTo(RestaurantTableSession::class, 'session_id');
+    }
+
+    public function paymentOrder(): HasOne
+    {
+        return $this->hasOne(PaymentOrder::class, 'order_id');
     }
 
     protected function casts(): array

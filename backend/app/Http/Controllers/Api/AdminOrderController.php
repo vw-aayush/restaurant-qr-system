@@ -13,6 +13,7 @@ class AdminOrderController extends Controller
     {
         $orders = Order::with([
             'items',
+            'extraItems',
             'restaurantTable'
         ])->latest()->get();
 
@@ -27,6 +28,7 @@ class AdminOrderController extends Controller
     {
         $order = Order::with([
             'items',
+            'extraItems',
             'restaurantTable'
         ])->findOrFail($id);
 
@@ -41,8 +43,6 @@ class AdminOrderController extends Controller
     {
         $user = $request->user();
 
-        // Admin can update all allowed statuses.
-        // Kitchen Staff can only update preparing and ready.
         $allowedStatuses = $user->role === 'admin'
             ? ['pending', 'preparing', 'ready', 'cancelled']
             : ['preparing', 'ready'];
