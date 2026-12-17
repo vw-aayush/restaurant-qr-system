@@ -7,6 +7,7 @@ import StatusBadge from "../components/StatusBadge";
 import useNow from "../hooks/useNow";
 import { money, isToday, timeAgo, tableLabel, ACTIVE_STATUSES } from "../utils/orders";
 import "./css/Dashboard.css";
+import PageLoader from "../components/PageLoader";
 
 const DAY = 864e5;
 
@@ -79,7 +80,7 @@ function Dashboard() {
         };
     }, [orders]);
 
-    if (loading) return <p className="loading-text">Loading dashboard...</p>;
+    if (loading) return <PageLoader text="Loading dashboard..." />;
 
     const maxDay = Math.max(1, ...stats.days.map((d) => d.total));
     const maxSold = Math.max(1, ...stats.top.map((t) => t[1]));

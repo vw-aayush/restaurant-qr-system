@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -12,6 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (Schema::hasTable('extra_items')) {
+            return;
+        }
+
         Schema::create('extra_items', function (Blueprint $table) {
             $table->id();
             $table->string('name');

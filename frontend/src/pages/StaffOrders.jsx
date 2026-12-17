@@ -33,6 +33,7 @@ import {
 } from "../utils/paymentDocument";
 
 import "./css/StaffOrders.css";
+import PageLoader from "../components/PageLoader";
 
 const REFRESH_MS = 5000;
 
@@ -412,15 +413,7 @@ function StaffOrders() {
     // LOADING
     if (loading) {
         return (
-            <div className="sod sod-center">
-                <div className="sod-loader">
-                    <span />
-                    <ClipboardList size={26} />
-                </div>
-
-                <h2>Loading staff orders</h2>
-                <p>Getting the latest orders for you.</p>
-            </div>
+            <PageLoader text="Loading staff orders..." />
         );
     }
 

@@ -21,6 +21,7 @@ import {
 
 import api from "../services/api";
 import "./css/KitchenDisplay.css";
+import PageLoader from "../components/PageLoader";
 
 const REFRESH_MS = 5000;
 
@@ -265,15 +266,7 @@ function KitchenDisplay() {
     // LOADING
     if (loading) {
         return (
-            <div className="kds kds-center">
-                <div className="kds-loader">
-                    <span />
-                    <ChefHat size={26} />
-                </div>
-
-                <h2>Loading kitchen orders</h2>
-                <p>Getting the latest tickets ready for you.</p>
-            </div>
+            <PageLoader text="Loading kitchen orders..." />
         );
     }
 

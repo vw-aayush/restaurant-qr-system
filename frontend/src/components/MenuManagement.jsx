@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 
 import "./css/MenuManagement.css";
+import PageLoader from "./PageLoader";
 
 function MenuManagement() {
     // FOOD CATEGORY STATES
@@ -196,10 +197,7 @@ function MenuManagement() {
     // LOADING UI
     if (loading) {
         return (
-            <div className="menu-loading">
-                <span className="loading-spinner" />
-                Loading your menu...
-            </div>
+            <PageLoader text="Loading your menu..." />
         );
     }
 
@@ -308,6 +306,14 @@ function MenuManagement() {
                                             }
                                             alt={category.name}
                                             loading="lazy"
+                                            onError={(event) => {
+                                                console.error(
+                                                    "Category image failed to load:",
+                                                    event.currentTarget.src,
+                                                    category
+                                                );
+                                                event.currentTarget.style.display = "none";
+                                            }}
                                         />
                                     ) : (
                                         <div className="category-no-image">
@@ -407,9 +413,17 @@ function MenuManagement() {
                             >
                                 {item.image ? (
                                     <img
-                                        src={imageUrl(item.image)}
+                                        src={imageUrl(item.image_url || item.image)}
                                         alt={item.name}
                                         loading="lazy"
+                                        onError={(event) => {
+                                            console.error(
+                                                "Food item image failed to load:",
+                                                event.currentTarget.src,
+                                                item
+                                            );
+                                            event.currentTarget.style.display = "none";
+                                        }}
                                     />
                                 ) : null}
 

@@ -16,6 +16,14 @@ class FoodItem extends Model
         'is_available',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'price' => 'decimal:2',
+            'is_available' => 'boolean',
+        ];
+    }
+
     // Food item belongs to one category
     public function category()
     {

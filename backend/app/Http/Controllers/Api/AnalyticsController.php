@@ -27,25 +27,44 @@ class AnalyticsController extends Controller
          | 2. Date Range
          --------------------------------------------------------- */
 
-        $end = !empty($validated['end_date'])
-            ? Carbon::parse($validated['end_date'])->endOfDay()
-            : now()->endOfDay();
+        // Weekly  => the whole week (Mon-Sun), every date shown.
+        // Monthly => the whole month (1st to last day), every date shown.
+        // Daily   => last 7 days.
+        // If start_date / end_date are sent, that range is used.
+        $hasStart = !empty($validated['start_date']);
+        $hasEnd = !empty($validated['end_date']);
 
-        if (!empty($validated['start_date'])) {
+        // Default range (used when no dates are sent).
+        $start = match ($period) {
+            'weekly' => now()->startOfWeek(),
+            'monthly' => now()->startOfMonth(),
+            default => now()->subDays(6)->startOfDay(),
+        };
+
+        $end = match ($period) {
+            'weekly' => now()->endOfWeek(),
+            'monthly' => now()->endOfMonth(),
+            default => now()->endOfDay(),
+        };
+
+        if ($hasStart && $hasEnd) {
             $start = Carbon::parse($validated['start_date'])->startOfDay();
-        } else {
+            $end = Carbon::parse($validated['end_date'])->endOfDay();
+        } elseif ($hasStart) {
+            $start = Carbon::parse($validated['start_date'])->startOfDay();
+
+            $end = match ($period) {
+                'weekly' => $start->copy()->endOfWeek(),
+                'monthly' => $start->copy()->endOfMonth(),
+                default => now()->endOfDay(),
+            };
+        } elseif ($hasEnd) {
+            $end = Carbon::parse($validated['end_date'])->endOfDay();
+
             $start = match ($period) {
-                'weekly' => $end->copy()
-                    ->subWeeks(7)
-                    ->startOfWeek(),
-
-                'monthly' => $end->copy()
-                    ->subMonthsNoOverflow(11)
-                    ->startOfMonth(),
-
-                default => $end->copy()
-                    ->subDays(6)
-                    ->startOfDay(),
+                'weekly' => $end->copy()->startOfWeek(),
+                'monthly' => $end->copy()->startOfMonth(),
+                default => $end->copy()->subDays(6)->startOfDay(),
             };
         }
 
@@ -58,86 +77,38 @@ class AnalyticsController extends Controller
             ->orderBy('created_at')
             ->get();
 
-        // Cancelled orders excluded from sales calculations.
-        $sales = $orders->where('status', '!=', 'cancelled');
+        // Revenue metrics include only paid, non-cancelled orders.
+        // Order counts and status charts below continue to include all orders.
+        $sales = $orders
+            ->where('status', '!=', 'cancelled')
+            ->where('payment_status', 'paid');
 
         /* ---------------------------------------------------------
          | 4. Revenue Chart Grouping
          --------------------------------------------------------- */
 
-        $bucketKey = function ($date) use ($period) {
-            $date = Carbon::parse($date);
-
-            return match ($period) {
-                'weekly' => $date->copy()
-                    ->startOfWeek()
-                    ->toDateString(),
-
-                'monthly' => $date->copy()
-                    ->startOfMonth()
-                    ->toDateString(),
-
-                default => $date->toDateString(),
-            };
-        };
-
+        // Every period shows one bar per date.
         $groupedSales = $sales->groupBy(
-            fn ($order) => $bucketKey($order->created_at)
+            fn ($order) => Carbon::parse($order->created_at)->toDateString()
         );
 
         $revenueChart = [];
 
-        $cursor = match ($period) {
-            'weekly' => $start->copy()->startOfWeek(),
-            'monthly' => $start->copy()->startOfMonth(),
-            default => $start->copy()->startOfDay(),
-        };
+        $cursor = $start->copy()->startOfDay();
 
         while ($cursor->lte($end)) {
 
-            $bucketStart = $cursor->copy();
-
-            $bucketEnd = match ($period) {
-                'weekly' => $cursor->copy()->endOfWeek(),
-                'monthly' => $cursor->copy()->endOfMonth(),
-                default => $cursor->copy()->endOfDay(),
-            };
-
-            $from = $bucketStart->lt($start)
-                ? $start->copy()
-                : $bucketStart->copy();
-
-            $to = $bucketEnd->gt($end)
-                ? $end->copy()
-                : $bucketEnd->copy();
-
             $group = $groupedSales->get(
-                $bucketStart->toDateString(),
+                $cursor->toDateString(),
                 collect()
             );
 
-            [$label, $range] = match ($period) {
-
-                'weekly' => [
-                    $from->format('d M'),
-                    $from->format('d M') . ' - ' . $to->format('d M Y'),
-                ],
-
-                'monthly' => [
-                    $bucketStart->format('M y'),
-                    $bucketStart->format('F Y'),
-                ],
-
-                default => [
-                    $bucketStart->format('d M'),
-                    $bucketStart->format('D, d M Y'),
-                ],
-            };
-
             $revenueChart[] = [
-                'date' => $bucketStart->toDateString(),
-                'label' => $label,
-                'range' => $range,
+                'date' => $cursor->toDateString(),
+                'label' => $period === 'monthly'
+                    ? $cursor->format('d')
+                    : $cursor->format('d M'),
+                'range' => $cursor->format('D, d M Y'),
                 'revenue' => round(
                     (float) $group->sum('total_amount'),
                     2
@@ -145,13 +116,7 @@ class AnalyticsController extends Controller
                 'orders' => $group->count(),
             ];
 
-            if ($period === 'weekly') {
-                $cursor->addWeek();
-            } elseif ($period === 'monthly') {
-                $cursor->addMonthNoOverflow();
-            } else {
-                $cursor->addDay();
-            }
+            $cursor->addDay();
         }
 
         /* ---------------------------------------------------------

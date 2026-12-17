@@ -6,9 +6,20 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Str;
 
 class Order extends Model
 {
+    // Admin / staff API response ma token na jay
+    protected $hidden = ['tracking_token'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Order $order) {
+            $order->tracking_token = Str::random(40);
+        });
+    }
+
     protected $fillable = [
         'table_id',
         'session_id',

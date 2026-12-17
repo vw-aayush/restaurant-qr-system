@@ -15,11 +15,14 @@ class RestaurantTableSession extends Model
         'status',
         'started_at',
         'closed_at',
+        'bill_generated_at',
+        'bill_generated_by',
     ];
 
     protected $casts = [
         'started_at' => 'datetime',
         'closed_at' => 'datetime',
+        'bill_generated_at' => 'datetime',
     ];
 
     public function restaurantTable(): BelongsTo
@@ -35,5 +38,10 @@ class RestaurantTableSession extends Model
     public function payment(): HasOne
     {
         return $this->hasOne(Payment::class, 'session_id');
+    }
+
+    public function billGeneratedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'bill_generated_by');
     }
 }

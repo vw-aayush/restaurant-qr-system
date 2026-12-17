@@ -801,3 +801,33 @@
 .staff-page.staff-page-unified {
     padding: 0;
 }
+
+/* Plain text cells (no icons) */
+.staff-email,
+.staff-password-status {
+    color: #596579;
+    font-size: 13px;
+}
+
+/* Login details popup */
+.staff-cred-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 0;
+    border-bottom: 1px solid #f0f2f7;
+    font-size: 13px;
+}
+
+.staff-cred-row span { color: #8791a5; font-weight: 650; }
+.staff-cred-row strong { color: #172033; word-break: break-all; text-align: right; }
+
+.staff-cred-pass {
+    padding: 5px 10px;
+    background: #f0efff;
+    color: #4546c7 !important;
+    border-radius: 8px;
+    font-family: monospace;
+    font-size: 14px;
+}

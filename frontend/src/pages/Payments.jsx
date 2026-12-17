@@ -30,6 +30,7 @@ import {
 import { formatMoney, formatDateTime } from "../utils/paymentFormat";
 
 import "./css/Payments.css";
+import PageLoader from "../components/PageLoader";
 
 const AUTO_REFRESH_MS = 10000;
 
@@ -57,6 +58,7 @@ function Payments() {
 
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+    const [firstLoadDone, setFirstLoadDone] = useState(false);
 
     const [search, setSearch] = useState("");
     const [date, setDate] = useState(getToday());
@@ -141,6 +143,7 @@ function Payments() {
             );
         } finally {
             setLoading(false);
+            setFirstLoadDone(true);
         }
     }, [fetchPayments, fetchSummary, fetchPendingSessions]);
 
@@ -343,6 +346,10 @@ function Payments() {
             setBusyKey(null);
         }
     };
+
+    if (!firstLoadDone) {
+        return <PageLoader text="Loading payments..." />;
+    }
 
     return (
         <div className="payments-page">

@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\RestaurantTable;
 use App\Models\FoodCategory;
 use App\Models\ExtraItem;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class CustomerMenuController extends Controller
@@ -19,7 +18,7 @@ class CustomerMenuController extends Controller
             ->firstOrFail();
 
         // Get existing active session or create a new one
-        $session = DB::transaction(function () use ($table) {
+        $session = RestaurantTable::query()->getConnection()->transaction(function () use ($table) {
 
             // Lock table row to prevent duplicate active sessions
             $lockedTable = RestaurantTable::where('id', $table->id)

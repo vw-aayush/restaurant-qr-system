@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Support\Facades\Route;
@@ -63,7 +62,7 @@ Route::get('/customer/menu/{token}', [CustomerMenuController::class, 'show']);
 // ==========================================
 
 Route::post('/customer/orders', [CustomerOrderController::class, 'store']);
-Route::get('/customer/orders/{id}', [CustomerOrderController::class, 'show']);
+Route::get('/customer/orders/{trackingToken}', [CustomerOrderController::class, 'show']);
 
 
 // ==========================================
@@ -97,6 +96,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
         // QR Code
         Route::get('/{id}/qr', [RestaurantTableController::class, 'qrCode']);
         Route::get('/{id}/qr/download', [RestaurantTableController::class, 'downloadQrCode']);
+        Route::post('/{id}/qr/regenerate', [RestaurantTableController::class, 'regenerateQr']);
 
     });
 
@@ -111,6 +111,10 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
 
     // Single Order Details
     Route::get('/admin/orders/{id}', [AdminOrderController::class, 'show']);
+
+    // Edit / Delete Order
+    Route::put('/admin/orders/{id}', [AdminOrderController::class, 'update']);
+    Route::delete('/admin/orders/{id}', [AdminOrderController::class, 'destroy']);
 
     // ANALYTICS
     Route::get('/admin/analytics', [AnalyticsController::class, 'index']);
@@ -163,6 +167,12 @@ Route::middleware(['auth:sanctum', 'role:admin,staff'])
 Route::middleware(['auth:sanctum', 'role:admin'])
     ->prefix('admin/payments')
     ->group(function () {
+
+        // Admin generates the combined bill for staff collection.
+        Route::post('/session/{sessionId}/generate-bill', [
+            PaymentController::class,
+            'generateBill'
+        ]);
 
         // Payment History
         Route::get('/history', [

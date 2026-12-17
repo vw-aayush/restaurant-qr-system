@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 import {
     IndianRupee,
@@ -12,6 +11,7 @@ import {
 import toast from "react-hot-toast";
 import api from "../services/api";
 import "./css/Analytics.css";
+import PageLoader from "../components/PageLoader";
 
 /* ---------- Helpers ---------- */
 
@@ -142,12 +142,16 @@ function Analytics() {
             setAnalytics(response.data);
 
             if (!applyDateFilter && response.data.filters) {
-                if (response.data.filters.start_date) {
-                    setStartDate(response.data.filters.start_date);
+                // Weekly / monthly can end in the future, so keep dates <= today
+                const usedStart = response.data.filters.start_date;
+                const usedEnd = response.data.filters.end_date;
+
+                if (usedStart) {
+                    setStartDate(usedStart > today ? today : usedStart);
                 }
 
-                if (response.data.filters.end_date) {
-                    setEndDate(response.data.filters.end_date);
+                if (usedEnd) {
+                    setEndDate(usedEnd > today ? today : usedEnd);
                 }
             }
         } catch (err) {
@@ -183,9 +187,9 @@ function Analytics() {
 
     const handlePeriodChange = (value) => {
         setPeriod(value);
-        setFilterApplied(false);
 
-        fetchAnalytics(false, value);
+        // If a date filter is applied, keep those dates for the new period
+        fetchAnalytics(filterApplied, value);
     };
 
     /* ---------- Apply Date Filter ---------- */
@@ -288,10 +292,7 @@ function Analytics() {
 
     if (loading && !analytics) {
         return (
-            <div className="analytics-loading">
-                <RefreshCw className="spin" size={28} />
-                <p>Loading analytics...</p>
-            </div>
+            <PageLoader text="Loading analytics..." />
         );
     }
 

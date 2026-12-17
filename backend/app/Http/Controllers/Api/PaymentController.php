@@ -9,7 +9,6 @@ use App\Models\Payment;
 use App\Models\PaymentOrder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class PaymentController extends Controller
@@ -114,6 +113,13 @@ class PaymentController extends Controller
                 'success' => false,
                 'message' => 'This session is already closed.',
             ], 422);
+        }
+
+        if (Auth::user()?->role !== 'admin' && $session->bill_generated_at === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'The admin has not generated the bill yet.',
+            ], 403);
         }
 
         if ($session->payment()->exists()) {
@@ -231,7 +237,7 @@ class PaymentController extends Controller
         $initialSession = RestaurantTableSession::findOrFail($sessionId);
         $tableId = $initialSession->table_id;
 
-        $payment = DB::transaction(function () use (
+        $payment = Payment::query()->getConnection()->transaction(function () use (
             $sessionId,
             $tableId,
             $validated,

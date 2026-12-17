@@ -25,6 +25,7 @@ import {
 
 import api from "../services/api";
 import "./css/AdminOrders.css";
+import PageLoader from "../components/PageLoader";
 
 const REFRESH_MS = 5000;
 
@@ -448,10 +449,7 @@ function AdminOrders() {
 
     if (loading) {
         return (
-            <div className="admin-orders-loading">
-                <LoaderCircle size={30} className="orders-spinner" />
-                <p>Loading orders...</p>
-            </div>
+            <PageLoader text="Loading orders..." />
         );
     }
 

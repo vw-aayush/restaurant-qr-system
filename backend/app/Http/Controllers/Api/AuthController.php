@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Staff;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -53,7 +52,7 @@ class AuthController extends Controller
             'phone' => 'nullable|string|max:15|unique:staff,phone',
         ]);
 
-        $user = DB::transaction(function () use ($data) {
+        $user = User::query()->getConnection()->transaction(function () use ($data) {
 
             $user = User::create([
                 'name' => $data['name'],

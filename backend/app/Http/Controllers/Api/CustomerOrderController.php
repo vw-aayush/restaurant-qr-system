@@ -11,7 +11,6 @@ use App\Models\RestaurantTable;
 use App\Models\FoodItem;
 use App\Models\ExtraItem;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class CustomerOrderController extends Controller
@@ -91,7 +90,7 @@ class CustomerOrderController extends Controller
             ], 422);
         }
 
-        $order = DB::transaction(function () use (
+        $order = Order::query()->getConnection()->transaction(function () use (
             $validated,
             $foodItems,
             $extraItems,
@@ -199,7 +198,7 @@ class CustomerOrderController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Order placed successfully!',
-            'data' => $order->load([
+            'data' => $order->makeVisible('tracking_token')->load([
                 'items',
                 'extraItems',
                 'restaurantTable',
@@ -208,14 +207,14 @@ class CustomerOrderController extends Controller
         ], 201);
     }
 
-    public function show($id)
+    public function show($trackingToken)
     {
         $order = Order::with([
             'items',
             'extraItems',
             'restaurantTable',
             'session',
-        ])->findOrFail($id);
+        ])->where('tracking_token', $trackingToken)->firstOrFail();
 
         return response()->json([
             'success' => true,

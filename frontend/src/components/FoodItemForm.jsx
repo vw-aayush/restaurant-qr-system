@@ -231,11 +231,7 @@ function FoodItemForm({ onSuccess, onCancel, editItem }) {
                 response = await api.post(
                     `/food-items/${editItem.id}`,
                     data,
-                    {
-                        headers: {
-                            Accept: "application/json",
-                        },
-                    }
+                    {}
                 );
 
             } else {
@@ -243,11 +239,7 @@ function FoodItemForm({ onSuccess, onCancel, editItem }) {
                 response = await api.post(
                     "/food-items",
                     data,
-                    {
-                        headers: {
-                            Accept: "application/json",
-                        },
-                    }
+                    {}
                 );
 
             }

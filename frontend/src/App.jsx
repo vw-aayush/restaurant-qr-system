@@ -92,7 +92,7 @@ function App() {
                 {/* PUBLIC CUSTOMER WEBSITE */}
                 <Route path="/menu/:token" element={<CustomerMenu />} />
                 <Route
-                    path="/order-tracking/:id"
+                    path="/order-tracking/:trackingToken"
                     element={<CustomerOrderTracking />}
                 />
 

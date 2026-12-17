@@ -1,6 +1,6 @@
-
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
+
 import {
     Users,
     UserPlus,
@@ -8,7 +8,6 @@ import {
     Pencil,
     Trash2,
     RefreshCw,
-    Phone,
     X,
     CheckCircle,
     XCircle,
@@ -16,6 +15,7 @@ import {
 
 import "./css/StaffManagement.css";
 import api from "../services/api";
+import PageLoader from "../components/PageLoader";
 
 function StaffManagement() {
     const [staff, setStaff] = useState([]);
@@ -25,9 +25,13 @@ function StaffManagement() {
     const [search, setSearch] = useState("");
     const [showForm, setShowForm] = useState(false);
     const [editingStaff, setEditingStaff] = useState(null);
+    const [credentials, setCredentials] = useState(null);
 
     const [form, setForm] = useState({
         name: "",
+        email: "",
+        password: "",
+        password_confirmation: "",
         phone: "",
         role: "staff",
         is_active: true,
@@ -55,6 +59,7 @@ function StaffManagement() {
             }
 
             setStaff(Array.isArray(data) ? data : []);
+
         } catch (error) {
             toast.error(
                 error.response?.data?.message ||
@@ -74,6 +79,9 @@ function StaffManagement() {
     const resetForm = () => {
         setForm({
             name: "",
+            email: "",
+            password: "",
+            password_confirmation: "",
             phone: "",
             role: "staff",
             is_active: true,
@@ -89,6 +97,9 @@ function StaffManagement() {
 
         setForm({
             name: member.name || "",
+            email: member.user?.email || member.email || "",
+            password: "",
+            password_confirmation: "",
             phone: member.phone || "",
             role: member.role || "staff",
             is_active: Boolean(member.is_active),
@@ -106,6 +117,33 @@ function StaffManagement() {
             return;
         }
 
+        if (!form.email.trim()) {
+            toast.error("Please enter staff email.");
+            return;
+        }
+
+        // New staff password validation
+        if (!editingStaff || !editingStaff.user_id) {
+            if (form.password.length < 8) {
+                toast.error("Password must be at least 8 characters.");
+                return;
+            }
+
+            if (form.password !== form.password_confirmation) {
+                toast.error("Password confirmation does not match.");
+                return;
+            }
+        } else if (form.password && form.password.length < 8) {
+            toast.error("New password must be at least 8 characters.");
+            return;
+        } else if (
+            form.password &&
+            form.password !== form.password_confirmation
+        ) {
+            toast.error("Password confirmation does not match.");
+            return;
+        }
+
         if (form.phone && form.phone.length !== 10) {
             toast.error("Enter a valid 10-digit mobile number.");
             return;
@@ -117,8 +155,16 @@ function StaffManagement() {
             const payload = {
                 ...form,
                 name: form.name.trim(),
+                email: form.email.trim(),
+                password: form.password || undefined,
+                password_confirmation:
+                    form.password_confirmation || undefined,
                 phone: form.phone.trim() || null,
             };
+
+            const typedPassword = form.password;
+            const savedName = form.name.trim();
+            const savedEmail = form.email.trim();
 
             if (editingStaff) {
                 await api.put(
@@ -134,7 +180,17 @@ function StaffManagement() {
             }
 
             resetForm();
+
+            if (typedPassword) {
+                setCredentials({
+                    name: savedName,
+                    email: savedEmail,
+                    password: typedPassword,
+                });
+            }
+
             await fetchStaff();
+
         } catch (error) {
             const errors = error.response?.data?.errors;
 
@@ -169,6 +225,7 @@ function StaffManagement() {
             toast.success("Staff deleted successfully");
 
             await fetchStaff();
+
         } catch (error) {
             toast.error(
                 error.response?.data?.message ||
@@ -188,8 +245,15 @@ function StaffManagement() {
     const filteredStaff = staff.filter((member) => {
         const query = search.toLowerCase().trim();
 
+        const email = (
+            member.user?.email ||
+            member.email ||
+            ""
+        ).toLowerCase();
+
         return (
             member.name?.toLowerCase().includes(query) ||
+            email.includes(query) ||
             member.phone?.toLowerCase().includes(query) ||
             member.role?.toLowerCase().includes(query)
         );
@@ -203,6 +267,10 @@ function StaffManagement() {
     ).length;
 
     const inactiveStaff = totalStaff - activeStaff;
+
+    if (loading && staff.length === 0) {
+        return <PageLoader text="Loading staff..." />;
+    }
 
     return (
         <div className="staff-page staff-page-unified">
@@ -305,7 +373,7 @@ function StaffManagement() {
 
                         <input
                             type="text"
-                            placeholder="Search staff..."
+                            placeholder="Search staff, email, phone..."
                             value={search}
                             onChange={(e) =>
                                 setSearch(e.target.value)
@@ -320,6 +388,8 @@ function StaffManagement() {
                         <thead>
                             <tr>
                                 <th>STAFF MEMBER</th>
+                                <th>EMAIL</th>
+                                {/* <th>PASSWORD</th> */}
                                 <th>PHONE</th>
                                 <th>ROLE</th>
                                 <th>ORDERS</th>
@@ -333,7 +403,7 @@ function StaffManagement() {
                             {loading ? (
                                 <tr>
                                     <td
-                                        colSpan="6"
+                                        colSpan="8"
                                         className="staff-empty"
                                     >
                                         Loading staff...
@@ -342,7 +412,7 @@ function StaffManagement() {
                             ) : filteredStaff.length === 0 ? (
                                 <tr>
                                     <td
-                                        colSpan="6"
+                                        colSpan="8"
                                         className="staff-empty"
                                     >
                                         No staff members found.
@@ -350,8 +420,10 @@ function StaffManagement() {
                                 </tr>
                             ) : (
                                 filteredStaff.map((member) => (
+
                                     <tr key={member.id}>
 
+                                        {/* STAFF MEMBER */}
                                         <td>
                                             <div className="staff-member-info">
 
@@ -376,13 +448,37 @@ function StaffManagement() {
                                             </div>
                                         </td>
 
+                                        {/* EMAIL */}
+                                        <td>
+                                            <div className="staff-email">
+                                                {member.user?.email ||
+                                                    member.email ||
+                                                    "—"}
+                                            </div>
+                                        </td>
+
+                                        {/* PASSWORD */}
+                                        {/* <td>
+                                            {member.user_id || member.user?.id ? (
+                                                <span
+                                                    className="staff-password-status"
+                                                    title="Password is stored encrypted. Edit staff to set a new one."
+                                                >
+                                                    Encrypted
+                                                </span>
+                                            ) : (
+                                                <span>Not Set</span>
+                                            )}
+                                        </td> */}
+
+                                        {/* PHONE */}
                                         <td>
                                             <div className="staff-phone">
-                                                <Phone size={14} />
                                                 {member.phone || "—"}
                                             </div>
                                         </td>
 
+                                        {/* ROLE */}
                                         <td>
                                             <span
                                                 className={`staff-role ${member.role}`}
@@ -393,12 +489,14 @@ function StaffManagement() {
                                             </span>
                                         </td>
 
+                                        {/* ORDERS */}
                                         <td>
                                             <span className="staff-orders">
                                                 {member.orders_count ?? 0}
                                             </span>
                                         </td>
 
+                                        {/* STATUS */}
                                         <td>
                                             <span
                                                 className={`staff-status ${
@@ -415,6 +513,7 @@ function StaffManagement() {
                                             </span>
                                         </td>
 
+                                        {/* ACTIONS */}
                                         <td>
                                             <div className="staff-actions">
 
@@ -451,6 +550,77 @@ function StaffManagement() {
                 </div>
 
             </div>
+
+            {/* LOGIN DETAILS (shown once after save) */}
+            {credentials && (
+                <div
+                    className="staff-modal-overlay"
+                    onClick={() => setCredentials(null)}
+                >
+                    <div
+                        className="staff-modal staff-cred-modal"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="staff-modal-header">
+                            <div>
+                                <h3>Staff Login Details</h3>
+                                <p>
+                                    Save these now. The password cannot be
+                                    shown again after you close this.
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => setCredentials(null)}
+                            >
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        <div className="staff-cred-row">
+                            <span>Name</span>
+                            <strong>{credentials.name}</strong>
+                        </div>
+
+                        <div className="staff-cred-row">
+                            <span>Email</span>
+                            <strong>{credentials.email}</strong>
+                        </div>
+
+                        <div className="staff-cred-row">
+                            <span>Password</span>
+                            <strong className="staff-cred-pass">
+                                {credentials.password}
+                            </strong>
+                        </div>
+
+                        <div className="staff-modal-actions">
+                            <button
+                                type="button"
+                                className="staff-cancel-btn"
+                                onClick={() => setCredentials(null)}
+                            >
+                                Close
+                            </button>
+
+                            <button
+                                type="button"
+                                className="staff-save-btn"
+                                onClick={() => {
+                                    const text = `Email: ${credentials.email}\nPassword: ${credentials.password}`;
+                                    navigator.clipboard
+                                        ?.writeText(text)
+                                        .then(() => toast.success("Copied"))
+                                        .catch(() => toast.error("Copy failed"));
+                                }}
+                            >
+                                Copy Details
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* ADD / EDIT STAFF MODAL */}
             {showForm && (
@@ -504,6 +674,73 @@ function StaffManagement() {
                                     required
                                 />
                             </div>
+
+                            {/* EMAIL */}
+                            <div className="staff-form-group">
+                                <label>Email *</label>
+
+                                <input
+                                    type="email"
+                                    placeholder="Enter staff email"
+                                    value={form.email}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            email: e.target.value,
+                                        })
+                                    }
+                                    required
+                                />
+                            </div>
+
+                            {/* LOGIN PASSWORD */}
+                            <div className="staff-form-group">
+                                <label>
+                                    {editingStaff?.user_id
+                                        ? "New Password (optional)"
+                                        : "Password *"}
+                                </label>
+
+                                <input
+                                    type="password"
+                                    placeholder={
+                                        editingStaff?.user_id
+                                            ? "Leave blank to keep current password"
+                                            : "Minimum 8 characters"
+                                    }
+                                    value={form.password}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            password: e.target.value,
+                                        })
+                                    }
+                                    required={!editingStaff?.user_id}
+                                />
+                            </div>
+
+                            {/* PASSWORD CONFIRMATION */}
+                            {(form.password || !editingStaff?.user_id) && (
+                                <div className="staff-form-group">
+                                    <label>
+                                        Password Confirmation *
+                                    </label>
+
+                                    <input
+                                        type="password"
+                                        placeholder="Confirm password"
+                                        value={form.password_confirmation}
+                                        onChange={(e) =>
+                                            setForm({
+                                                ...form,
+                                                password_confirmation:
+                                                    e.target.value,
+                                            })
+                                        }
+                                        required
+                                    />
+                                </div>
+                            )}
 
                             {/* PHONE */}
                             <div className="staff-form-group">

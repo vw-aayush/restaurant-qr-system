@@ -101,7 +101,7 @@ const getRemainingTime = (readyAt, currentTime) => {
 };
 
 const CustomerOrderTracking = () => {
-    const { id } = useParams();
+    const { trackingToken } = useParams();
 
     const [order, setOrder] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -114,7 +114,7 @@ const CustomerOrderTracking = () => {
         try {
             if (showLoading) setLoading(true);
 
-            const response = await api.get(`/customer/orders/${id}`);
+            const response = await api.get(`/customer/orders/${trackingToken}`);
 
             if (response.data?.success) {
                 setOrder(response.data.data);
@@ -128,7 +128,7 @@ const CustomerOrderTracking = () => {
         } finally {
             setLoading(false);
         }
-    }, [id]);
+    }, [trackingToken]);
 
     // Refresh order status every 5 seconds
     useEffect(() => {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\RestaurantTable;
+use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
@@ -80,6 +81,16 @@ class RestaurantTableController extends Controller
     {
         $table = RestaurantTable::findOrFail($id);
 
+        // Order history valu table delete na thay
+        if (Order::where('table_id', $table->id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This table has order history and cannot be deleted. Make it inactive instead.',
+            ], 422);
+        }
+
+        // Order vagar na khali sessions pehla delete karo
+        $table->sessions()->delete();
         $table->delete();
 
         return response()->json([
@@ -141,5 +152,16 @@ public function downloadQrCode($id)
     ]);
 }
 
-}
+    // Navo QR token banavo (juno QR bandh thai jay)
+    public function regenerateQr($id)
+    {
+        $table = RestaurantTable::findOrFail($id);
+        $table->update(['qr_token' => Str::random(32)]);
 
+        return response()->json([
+            'success' => true,
+            'message' => 'QR code regenerated successfully!',
+            'data' => $table,
+        ]);
+    }
+}

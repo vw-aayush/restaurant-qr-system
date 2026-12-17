@@ -103,19 +103,10 @@ function CategoryForm({ editCategory, onCancel, onSuccess }) {
 
                 await api.post(
                     `/categories/${editCategory.id}`,
-                    formData,
-                    {
-                        headers: {
-                            "Content-Type": "multipart/form-data",
-                        },
-                    }
+                    formData
                 );
             } else {
-                await api.post("/categories", formData, {
-                    headers: {
-                        "Content-Type": "multipart/form-data",
-                    },
-                });
+                await api.post("/categories", formData);
             }
 
             toast.success(

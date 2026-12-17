@@ -104,18 +104,24 @@ function CustomerMenu() {
     useEffect(() => {
         const recent = store
             .get(KEYS.orders, [])
-            .filter((o) => Date.now() - o.at < 8 * 36e5)
+            .filter((o) => o.trackingToken && Date.now() - o.at < 8 * 36e5)
             .slice(0, 3);
 
         if (!recent.length) return;
 
         Promise.allSettled(
-            recent.map((o) => api.get(`/customer/orders/${o.id}`))
+            recent.map((o) => api.get(`/customer/orders/${o.trackingToken}`))
         ).then((results) => {
             setLiveOrders(
                 results
-                    .filter((r) => r.status === "fulfilled")
-                    .map((r) => r.value.data.data)
+                    .map((r, index) =>
+                        r.status === "fulfilled"
+                            ? {
+                                  ...r.value.data.data,
+                                  trackingToken: recent[index].trackingToken,
+                              }
+                            : null
+                    )
                     .filter(
                         (o) =>
                             o &&
@@ -399,7 +405,7 @@ function CustomerMenu() {
                 phone: cleanPhone,
             });
 
-            rememberOrder(newOrder.id, token);
+            rememberOrder(newOrder.id, token, newOrder.tracking_token);
 
             setCart({});
             setExtraCart({});
@@ -412,7 +418,7 @@ function CustomerMenu() {
                 response.data.message || "Order placed successfully!"
             );
 
-            navigate(`/order-tracking/${newOrder.id}`);
+            navigate(`/order-tracking/${newOrder.tracking_token}`);
         } catch (err) {
             console.error(
                 "Place Order Error:",
@@ -636,7 +642,7 @@ function CustomerMenu() {
                             {liveOrders.map((order) => (
                                 <Link
                                     key={order.id}
-                                    to={`/order-tracking/${order.id}`}
+                                    to={`/order-tracking/${order.trackingToken}`}
                                     className="cm-live-item"
                                 >
                                     <span className="cm-live-icon">

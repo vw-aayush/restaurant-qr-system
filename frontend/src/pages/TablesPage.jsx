@@ -20,6 +20,7 @@ import api, { API_URL, errorMessage } from "../services/api";
 import TableList from "../components/TableList";
 import TableForm from "../components/TableForm";
 import ConfirmDialog from "../components/ConfirmDialog";
+import PageLoader from "../components/PageLoader";
 
 function formatDate(date) {
     if (!date) return "Never";
@@ -340,6 +341,10 @@ function TablesPage() {
     const active = tables.filter(
         (table) => Boolean(table.status)
     ).length;
+
+    if (loading) {
+        return <PageLoader text="Loading tables..." />;
+    }
 
     return (
         <>

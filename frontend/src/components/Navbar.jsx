@@ -272,7 +272,7 @@ function Navbar({
             const [ordersResult, paymentsResult, staffResult] =
                 await Promise.allSettled([
                     api.get("/admin/orders"),
-                    api.get("/admin/payments"),
+                    api.get("/admin/payments/history"),
                     api.get("/staff/orders"),
                 ]);
 
@@ -370,7 +370,7 @@ function Navbar({
                                 id: `new-payment-${id}`,
                                 category: "Payments",
                                 title: "New Payment Received",
-                                message: `A new payment record has been added for order #${getOrderNumber(payment)}.`,
+                                message: `New payment received. Receipt: ${payment.receipt_number}.`,
                                 route: "/payments",
                             });
                             return;

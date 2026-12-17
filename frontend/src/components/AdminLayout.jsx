@@ -9,6 +9,7 @@ import Navbar from "./Navbar";
 import { Menu, X } from "lucide-react";
 
 import useOrders from "../hooks/useOrders";
+import { findNewOrders } from "../utils/newOrders";
 
 const pageDetails = {
     dashboard: {
@@ -55,7 +56,7 @@ function AdminLayout() {
     const [unseenOrderIds, setUnseenOrderIds] = useState([]);
     const [menuOpen, setMenuOpen] = useState(false);
 
-    const knownIds = useRef(null);
+    const lastOrderId = useRef(null);
 
     // Close mobile menu on navigation
     useEffect(() => {
@@ -87,47 +88,32 @@ function AdminLayout() {
 
     // Orders data
     const ordersState = useOrders(10000);
-    const { orders = [], loading } = ordersState;
+    const { orders = [], lastUpdated } = ordersState;
 
     const pendingCount = unseenOrderIds.length;
 
     // Detect only newly received orders
     useEffect(() => {
-        if (loading) return;
+        // Server mathi list sachi rite aave pachi j check karo
+        if (!lastUpdated) return;
 
-        const currentIds = new Set(
-            orders.map((order) => order.id)
-        );
+        const { fresh, lastId } = findNewOrders(orders, lastOrderId.current);
+        lastOrderId.current = lastId;
 
-        // First successful load: establish existing orders as baseline.
-        // Do not show notifications for already existing orders.
-        if (knownIds.current === null) {
-            knownIds.current = currentIds;
-            return;
-        }
+        if (fresh.length === 0) return;
 
-        const freshOrders = orders.filter(
-            (order) => !knownIds.current.has(order.id)
-        );
+        setUnseenOrderIds((previous) => [
+            ...new Set([...previous, ...fresh.map((order) => order.id)]),
+        ]);
 
-        if (freshOrders.length > 0) {
-            setUnseenOrderIds((previous) => [
-                ...new Set([
-                    ...previous,
-                    ...freshOrders.map((order) => order.id),
-                ]),
-            ]);
-
-            freshOrders.forEach((order) => {
-                toast(`New order #${order.id} received`, {
-                    icon: "🛎️",
-                    duration: 5000,
-                });
+        fresh.forEach((order) => {
+            toast(`New order #${order.id} received`, {
+                id: `new-order-${order.id}`,
+                icon: "🛎️",
+                duration: 5000,
             });
-        }
-
-        knownIds.current = currentIds;
-    }, [orders, loading]);
+        });
+    }, [orders, lastUpdated]);
 
     // Clear notification badge when Orders page is opened
     useEffect(() => {

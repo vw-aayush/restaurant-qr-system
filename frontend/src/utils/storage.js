@@ -24,8 +24,8 @@ export const KEYS = {
 };
 
 // Remember an order id so the customer can find tracking again
-export const rememberOrder = (id, token) => {
+export const rememberOrder = (id, token, trackingToken) => {
     const list = store.get(KEYS.orders, []).filter((o) => o.id !== id);
-    list.unshift({ id, token, at: Date.now() });
+    list.unshift({ id, token, trackingToken, at: Date.now() });
     store.set(KEYS.orders, list.slice(0, 10));
 };

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class StaffOrderController extends Controller
 {
@@ -135,7 +134,7 @@ class StaffOrderController extends Controller
             ], 403);
         }
 
-        $order = DB::transaction(function () use ($id, $staff) {
+        $order = Order::query()->getConnection()->transaction(function () use ($id, $staff) {
 
             $order = Order::where('id', $id)
                 ->lockForUpdate()
@@ -222,7 +221,7 @@ class StaffOrderController extends Controller
             }
         }
 
-        $result = DB::transaction(function () use ($id, $staff, $isAdmin) {
+        $result = Order::query()->getConnection()->transaction(function () use ($id, $staff, $isAdmin) {
 
             $order = Order::where('id', $id)
                 ->lockForUpdate()
