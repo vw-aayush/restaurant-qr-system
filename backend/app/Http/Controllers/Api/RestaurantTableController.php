@@ -35,6 +35,7 @@ class RestaurantTableController extends Controller
             'table_number' => $validated['table_number'],
             'table_name' => $validated['table_name'],
             'qr_token' => Str::random(32),
+            'qr_created_at' => now(),
             'status' => $validated['status'] ?? true,
         ]);
 
@@ -156,7 +157,10 @@ public function downloadQrCode($id)
     public function regenerateQr($id)
     {
         $table = RestaurantTable::findOrFail($id);
-        $table->update(['qr_token' => Str::random(32)]);
+        $table->update([
+            'qr_token' => Str::random(32),
+            'qr_regenerated_at' => now(),
+        ]);
 
         return response()->json([
             'success' => true,

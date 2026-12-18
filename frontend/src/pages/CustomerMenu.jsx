@@ -40,8 +40,28 @@ const getGreeting = () => {
     return "Late-night cravings?";
 };
 
+const readTableToken = () => {
+    try {
+        return sessionStorage.getItem("restroqr:table-token") || "";
+    } catch {
+        return "";
+    }
+};
+
+const saveTableToken = (value) => {
+    try {
+        sessionStorage.setItem("restroqr:table-token", value);
+    } catch {
+        /* ignore */
+    }
+};
+
 function CustomerMenu() {
-    const { token } = useParams();
+    // QR link ma token URL ma hoy; load pachi URL /menu thay, token browser ma save rahe
+    const { token: urlToken } = useParams();
+    // Token fakt aa tab ma (sessionStorage) yaad rahe, etle refresh chale pan
+    // navo customer navu QR scan kare to juna table no token na aave
+    const token = urlToken || readTableToken();
     const navigate = useNavigate();
 
     const [menu, setMenu] = useState(null);
@@ -75,32 +95,56 @@ function CustomerMenu() {
     // Load restaurant menu
     const loadMenu = useCallback(async (silent = false) => {
         try {
-            const res = await api.get(`/customer/menu/${token}`);
+            const res = await api.post("/customer/menu", { token });
 
             setMenu(res.data);
             setError("");
+            return true;
         } catch (err) {
             if (!silent) {
                 setError(
                     errorMessage(err, "Unable to load menu. Invalid QR code.")
                 );
             }
+            return false;
         } finally {
             setLoading(false);
         }
     }, [token]);
 
+    // Same token mate menu ek j vaar load thay (StrictMode ma be vaar na thay)
+    const loadedToken = useRef(null);
+
     useEffect(() => {
+        if (!token) {
+            setError("Please scan the table QR code to open the menu.");
+            setLoading(false);
+            return;
+        }
+
+        if (loadedToken.current === token) return;
+        loadedToken.current = token;
+
         setLoading(true);
-        loadMenu(false);
-        store.set(KEYS.table, token);
-    }, [loadMenu, token]);
+        saveTableToken(token);
+
+        loadMenu(false).then((ok) => {
+            // Menu khuli gayu to address bar mathi token hatavo
+            if (ok && urlToken) navigate("/menu", { replace: true });
+        });
+    }, [loadMenu, token, urlToken, navigate]);
 
     // Load recent customer orders
     useEffect(() => {
         const recent = store
             .get(KEYS.orders, [])
-            .filter((o) => o.trackingToken && Date.now() - o.at < 8 * 36e5)
+            .filter(
+                (o) =>
+                    o.trackingToken &&
+                    // Fakt aa j table na orders (bija table na nahi)
+                    (!token || o.token === token) &&
+                    Date.now() - o.at < 8 * 36e5
+            )
             .slice(0, 3);
 
         if (!recent.length) return;
@@ -121,11 +165,13 @@ function CustomerMenu() {
                     .filter(
                         (o) =>
                             o &&
+                            // Paid / purani session na orders na batavo
+                            o.payment_status !== "paid" &&
                             ["pending", "preparing", "ready"].includes(o.status)
                     )
             );
         });
-    }, []);
+    }, [token]);
 
     // Filter food categories
     const categories = useMemo(() => {
@@ -526,7 +572,7 @@ function CustomerMenu() {
 
                             <span className="cm-table-text">
                                 <small>Your table</small>
-                                <b>{menu.table.table_number}</b>
+                                <b>{menu.table.table_name || menu.table.table_number}</b>
                             </span>
                         </div>
                     </div>

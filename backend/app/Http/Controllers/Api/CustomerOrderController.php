@@ -121,6 +121,15 @@ class CustomerOrderController extends Controller
                 ]);
             }
 
+            // Bill pehla bani gayu hoy ane navo order aave to juno bill khoto thay;
+            // etle bill reset thay ane admin navo bill generate kare
+            if ($session->bill_generated_at) {
+                $session->forceFill([
+                    'bill_generated_at' => null,
+                    'bill_generated_by' => null,
+                ])->save();
+            }
+
             // Calculate total using database prices
             $total = 0;
 

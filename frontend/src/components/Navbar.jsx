@@ -21,6 +21,8 @@ import toast from "react-hot-toast";
 import api from "../services/api";
 import "./css/Navbar.css";
 
+const REFRESH_INTERVAL = 5000;
+
 const navigationItems = [
     { title: "Dashboard", path: "/", keywords: "home overview" },
     { title: "Table Management", path: "/tables", keywords: "tables qr codes" },
@@ -61,11 +63,10 @@ function getAuthUser() {
     }
 }
 
-// Supports normal arrays, Laravel pagination and common API response formats.
 function extractRows(response) {
     let value = response?.data ?? response;
 
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 8; i++) {
         if (Array.isArray(value)) return value;
 
         if (!value || typeof value !== "object") return [];
@@ -92,8 +93,8 @@ function getRecordId(record) {
 function getStatus(record) {
     return String(
         record?.status ??
-        record?.payment_status ??
         record?.order_status ??
+        record?.payment_status ??
         "unknown"
     ).toLowerCase();
 }
@@ -105,17 +106,26 @@ function formatStatus(status) {
 }
 
 function getOrderNumber(record) {
-    return record?.order_number || record?.order_no || record?.id || "N/A";
+    return (
+        record?.order_number ||
+        record?.order_no ||
+        record?.id ||
+        record?.order_id ||
+        "N/A"
+    );
 }
 
 function getNotificationIcon(category) {
     switch (category) {
         case "Payments":
             return <CreditCard size={18} />;
+
         case "Kitchen":
             return <ChefHat size={18} />;
+
         case "Staff":
             return <Users size={18} />;
+
         default:
             return <ClipboardList size={18} />;
     }
@@ -124,29 +134,35 @@ function getNotificationIcon(category) {
 function getTimeLabel(date) {
     if (!date) return "Just now";
 
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) {
+        return "Just now";
+    }
+
     const seconds = Math.max(
         0,
-        Math.floor((Date.now() - new Date(date).getTime()) / 1000)
+        Math.floor((Date.now() - parsedDate.getTime()) / 1000)
     );
 
-    if (!Number.isFinite(seconds)) return "Just now";
     if (seconds < 60) return "Just now";
     if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
     if (seconds < 86400) return `${Math.floor(seconds / 3600)} hr ago`;
 
-    return new Date(date).toLocaleDateString();
+    return parsedDate.toLocaleDateString();
 }
 
 function Navbar({
     title = "Dashboard",
     subtitle = "Your restaurant overview at a glance.",
-    pendingCount = 0,
 }) {
     const navigate = useNavigate();
 
     const [authUser, setAuthUser] = useState(getAuthUser);
+
     const [search, setSearch] = useState("");
     const [searchOpen, setSearchOpen] = useState(false);
+
     const [notificationOpen, setNotificationOpen] = useState(false);
     const [profileOpen, setProfileOpen] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
@@ -159,7 +175,7 @@ function Navbar({
     const notificationRef = useRef(null);
     const profileRef = useRef(null);
 
-    // Store previous API data to detect changes.
+    // Previous API data for detecting changes.
     const previousData = useRef({
         orders: null,
         payments: null,
@@ -168,6 +184,7 @@ function Navbar({
 
     const results = navigationItems.filter((item) => {
         const value = `${item.title} ${item.keywords}`.toLowerCase();
+
         return value.includes(search.trim().toLowerCase());
     });
 
@@ -182,11 +199,12 @@ function Navbar({
                   (item) => item.category === activeCategory
               );
 
+    // Load logged-in user.
     useEffect(() => {
         setAuthUser(getAuthUser());
     }, []);
 
-    // Ctrl + K / Cmd + K shortcut
+    // Ctrl + K / Cmd + K shortcut.
     useEffect(() => {
         const handleShortcut = (event) => {
             if (
@@ -212,7 +230,7 @@ function Navbar({
         };
     }, []);
 
-    // Close dropdowns on outside click
+    // Close dropdowns on outside click.
     useEffect(() => {
         const handleOutsideClick = (event) => {
             if (
@@ -244,11 +262,15 @@ function Navbar({
         };
     }, []);
 
-    // Notifications: Orders, Payments, Kitchen and Staff Orders.
+    // ==========================================
+    // AUTOMATIC NOTIFICATION SYSTEM
+    // ==========================================
+
     useEffect(() => {
         if (authUser?.role !== "admin") return;
 
         let active = true;
+        let checking = false;
 
         const addNotifications = (items) => {
             if (!active || items.length === 0) return;
@@ -258,9 +280,13 @@ function Navbar({
                     previous.map((item) => item.id)
                 );
 
-                const newItems = items.filter(
-                    (item) => !existingIds.has(item.id)
-                );
+                const newItems = items
+                    .filter((item) => !existingIds.has(item.id))
+                    .map((item) => ({
+                        ...item,
+                        read: false,
+                        createdAt: new Date().toISOString(),
+                    }));
 
                 if (newItems.length === 0) return previous;
 
@@ -269,232 +295,287 @@ function Navbar({
         };
 
         const checkNotifications = async () => {
-            const [ordersResult, paymentsResult, staffResult] =
-                await Promise.allSettled([
+            if (!active || checking) return;
+
+            checking = true;
+
+            try {
+                const [
+                    ordersResult,
+                    paymentsResult,
+                    staffResult,
+                ] = await Promise.allSettled([
                     api.get("/admin/orders"),
                     api.get("/admin/payments/history"),
                     api.get("/staff/orders"),
                 ]);
 
-            if (!active) return;
+                if (!active) return;
 
-            const newNotifications = [];
+                const newNotifications = [];
 
-            // --------------------------------
-            // ORDERS + KITCHEN STATUS CHANGES
-            // --------------------------------
+                // --------------------------------
+                // 1. ORDERS AND KITCHEN
+                // --------------------------------
 
-            if (ordersResult.status === "fulfilled") {
-                const orders = extractRows(ordersResult.value);
-                const current = {};
+                if (ordersResult.status === "fulfilled") {
+                    const orders = extractRows(ordersResult.value);
+                    const current = {};
 
-                orders.forEach((order) => {
-                    const id = getRecordId(order);
-                    if (id == null) return;
-
-                    current[id] = order;
-                });
-
-                const previous = previousData.current.orders;
-
-                if (previous !== null) {
-                    Object.values(current).forEach((order) => {
+                    orders.forEach((order) => {
                         const id = getRecordId(order);
-                        const oldOrder = previous[id];
 
-                        if (!oldOrder) {
-                            newNotifications.push({
-                                id: `new-order-${id}`,
-                                category: "Orders",
-                                title: "New Order Received",
-                                message: `New order #${getOrderNumber(order)} has been received.`,
-                                route: "/admin/orders",
-                            });
-                            return;
-                        }
-
-                        const oldStatus = getStatus(oldOrder);
-                        const newStatus = getStatus(order);
-
-                        if (oldStatus !== newStatus) {
-                            const kitchenStatuses = [
-                                "preparing",
-                                "ready",
-                                "cooking",
-                            ];
-
-                            const category = kitchenStatuses.includes(newStatus)
-                                ? "Kitchen"
-                                : "Orders";
-
-                            newNotifications.push({
-                                id: `order-status-${id}-${newStatus}-${Date.now()}`,
-                                category,
-                                title: category === "Kitchen"
-                                    ? "Kitchen Order Updated"
-                                    : "Order Status Changed",
-                                message: `Order #${getOrderNumber(order)} changed from ${formatStatus(oldStatus)} to ${formatStatus(newStatus)}.`,
-                                route: "/admin/orders",
-                            });
+                        if (id != null) {
+                            current[id] = order;
                         }
                     });
+
+                    const previous = previousData.current.orders;
+
+                    if (previous !== null) {
+                        Object.values(current).forEach((order) => {
+                            const id = getRecordId(order);
+                            const oldOrder = previous[id];
+
+                            // New order.
+                            if (!oldOrder) {
+                                newNotifications.push({
+                                    id: `new-order-${id}`,
+                                    category: "Orders",
+                                    title: "New Order Received",
+                                    message: `New order #${getOrderNumber(order)} has been received.`,
+                                    route: "/admin/orders",
+                                });
+
+                                return;
+                            }
+
+                            // Order status changed.
+                            const oldStatus = getStatus(oldOrder);
+                            const newStatus = getStatus(order);
+
+                            if (oldStatus !== newStatus) {
+                                const kitchenStatuses = [
+                                    "preparing",
+                                    "ready",
+                                    "cooking",
+                                ];
+
+                                const category =
+                                    kitchenStatuses.includes(newStatus)
+                                        ? "Kitchen"
+                                        : "Orders";
+
+                                newNotifications.push({
+                                    id: `order-status-${id}-${newStatus}`,
+                                    category,
+                                    title:
+                                        category === "Kitchen"
+                                            ? "Kitchen Order Updated"
+                                            : "Order Status Changed",
+                                    message: `Order #${getOrderNumber(order)} changed from ${formatStatus(oldStatus)} to ${formatStatus(newStatus)}.`,
+                                    route: "/admin/orders",
+                                });
+                            }
+                        });
+                    }
+
+                    previousData.current.orders = current;
+                } else {
+                    console.error(
+                        "Orders API:",
+                        ordersResult.reason
+                    );
                 }
 
-                previousData.current.orders = current;
-            }
+                // --------------------------------
+                // 2. PAYMENTS
+                // --------------------------------
 
-            // --------------------------------
-            // PAYMENT CHANGES
-            // --------------------------------
+                if (paymentsResult.status === "fulfilled") {
+                    const payments = extractRows(paymentsResult.value);
+                    const current = {};
 
-            if (paymentsResult.status === "fulfilled") {
-                const payments = extractRows(paymentsResult.value);
-                const current = {};
-
-                payments.forEach((payment) => {
-                    const id = getRecordId(payment);
-                    if (id == null) return;
-
-                    current[id] = payment;
-                });
-
-                const previous = previousData.current.payments;
-
-                if (previous !== null) {
-                    Object.values(current).forEach((payment) => {
+                    payments.forEach((payment) => {
                         const id = getRecordId(payment);
-                        const oldPayment = previous[id];
 
-                        if (!oldPayment) {
-                            newNotifications.push({
-                                id: `new-payment-${id}`,
-                                category: "Payments",
-                                title: "New Payment Received",
-                                message: `New payment received. Receipt: ${payment.receipt_number}.`,
-                                route: "/payments",
-                            });
-                            return;
-                        }
-
-                        const oldStatus = getStatus(oldPayment);
-                        const newStatus = getStatus(payment);
-
-                        if (oldStatus !== newStatus) {
-                            newNotifications.push({
-                                id: `payment-status-${id}-${newStatus}-${Date.now()}`,
-                                category: "Payments",
-                                title: "Payment Status Updated",
-                                message: `Payment for order #${getOrderNumber(payment)} changed from ${formatStatus(oldStatus)} to ${formatStatus(newStatus)}.`,
-                                route: "/payments",
-                            });
+                        if (id != null) {
+                            current[id] = payment;
                         }
                     });
+
+                    const previous = previousData.current.payments;
+
+                    if (previous !== null) {
+                        Object.values(current).forEach((payment) => {
+                            const id = getRecordId(payment);
+                            const oldPayment = previous[id];
+
+                            if (!oldPayment) {
+                                newNotifications.push({
+                                    id: `new-payment-${id}`,
+                                    category: "Payments",
+                                    title: "Payment Received",
+                                    message: `Payment received. Receipt: ${payment.receipt_number || "N/A"}.`,
+                                    route: "/payments",
+                                });
+                            }
+                        });
+                    }
+
+                    previousData.current.payments = current;
+                } else {
+                    console.error(
+                        "Payments API:",
+                        paymentsResult.reason
+                    );
                 }
 
-                previousData.current.payments = current;
-            }
+                // --------------------------------
+                // 3. STAFF PICKUP AND DELIVERY
+                // --------------------------------
 
-            // --------------------------------
-            // STAFF PICKUP + DELIVERY CHANGES
-            // --------------------------------
+                if (staffResult.status === "fulfilled") {
+                    const staffOrders = extractRows(staffResult.value);
+                    const current = {};
 
-            if (staffResult.status === "fulfilled") {
-                const staffOrders = extractRows(staffResult.value);
-                const current = {};
-
-                staffOrders.forEach((order) => {
-                    const id = getRecordId(order);
-                    if (id == null) return;
-
-                    current[id] = order;
-                });
-
-                const previous = previousData.current.staffOrders;
-
-                if (previous !== null) {
-                    Object.values(current).forEach((order) => {
+                    staffOrders.forEach((order) => {
                         const id = getRecordId(order);
-                        const oldOrder = previous[id];
 
-                        if (!oldOrder) return;
-
-                        const oldPickup = oldOrder.picked_up_by;
-                        const newPickup = order.picked_up_by;
-
-                        if (!oldPickup && newPickup) {
-                            newNotifications.push({
-                                id: `staff-pickup-${id}-${Date.now()}`,
-                                category: "Staff",
-                                title: "Order Picked Up",
-                                message: `Staff picked up order #${getOrderNumber(order)}.`,
-                                route: "/staff-orders",
-                            });
-                        }
-
-                        const oldStatus = getStatus(oldOrder);
-                        const newStatus = getStatus(order);
-
-                        if (
-                            oldStatus !== "completed" &&
-                            newStatus === "completed"
-                        ) {
-                            newNotifications.push({
-                                id: `staff-delivered-${id}-${Date.now()}`,
-                                category: "Staff",
-                                title: "Order Delivered",
-                                message: `Order #${getOrderNumber(order)} has been delivered by staff.`,
-                                route: "/staff-orders",
-                            });
+                        if (id != null) {
+                            current[id] = order;
                         }
                     });
+
+                    const previous = previousData.current.staffOrders;
+
+                    if (previous !== null) {
+                        Object.values(current).forEach((order) => {
+                            const id = getRecordId(order);
+                            const oldOrder = previous[id];
+
+                            if (!oldOrder) return;
+
+                            // Staff pickup.
+                            if (
+                                !oldOrder.picked_up_by &&
+                                order.picked_up_by
+                            ) {
+                                newNotifications.push({
+                                    id: `staff-pickup-${id}`,
+                                    category: "Staff",
+                                    title: "Order Picked Up",
+                                    message: `Staff picked up order #${getOrderNumber(order)}.`,
+                                    route: "/staff-orders",
+                                });
+                            }
+
+                            // Staff delivered order.
+                            if (
+                                getStatus(oldOrder) !== "completed" &&
+                                getStatus(order) === "completed"
+                            ) {
+                                newNotifications.push({
+                                    id: `staff-delivered-${id}`,
+                                    category: "Staff",
+                                    title: "Order Delivered",
+                                    message: `Order #${getOrderNumber(order)} has been delivered.`,
+                                    route: "/staff-orders",
+                                });
+                            }
+                        });
+                    }
+
+                    previousData.current.staffOrders = current;
+                } else {
+                    console.error(
+                        "Staff Orders API:",
+                        staffResult.reason
+                    );
                 }
 
-                previousData.current.staffOrders = current;
-            }
+                // Add all new notifications.
+                addNotifications(newNotifications);
 
-            addNotifications(newNotifications);
+            } catch (error) {
+                console.error(
+                    "Notification checking error:",
+                    error
+                );
+            } finally {
+                checking = false;
+            }
         };
 
-        // Runs once when the page opens (no automatic refresh).
+        // First API check.
         checkNotifications();
+
+        // Automatically check every 5 seconds.
+        const intervalId = setInterval(
+            checkNotifications,
+            REFRESH_INTERVAL
+        );
 
         return () => {
             active = false;
+            clearInterval(intervalId);
         };
     }, [authUser?.role]);
 
+    // ==========================================
+    // NAVIGATION
+    // ==========================================
+
     const openPage = (path) => {
         navigate(path);
+
         setSearch("");
         setSearchOpen(false);
         setNotificationOpen(false);
         setProfileOpen(false);
     };
 
+    // ==========================================
+    // NOTIFICATION ACTIONS
+    // ==========================================
+
     const markAsRead = (id) => {
         setNotifications((previous) =>
             previous.map((item) =>
-                item.id === id ? { ...item, read: true } : item
+                item.id === id
+                    ? { ...item, read: true }
+                    : item
             )
         );
     };
 
     const markAllAsRead = () => {
         setNotifications((previous) =>
-            previous.map((item) => ({ ...item, read: true }))
+            previous.map((item) => ({
+                ...item,
+                read: true,
+            }))
         );
     };
 
     const openNotification = (item) => {
         markAsRead(item.id);
-        openPage(item.route || notificationRoutes[item.category] || "/");
+
+        openPage(
+            item.route ||
+            notificationRoutes[item.category] ||
+            "/"
+        );
     };
 
     const clearNotifications = () => {
         setNotifications([]);
     };
 
-    // Open Settings directly on Account & Security tab
+    // ==========================================
+    // PROFILE
+    // ==========================================
+
     const openMyProfile = () => {
         navigate("/settings", {
             state: { activeTab: "account" },
@@ -525,15 +606,23 @@ function Navbar({
             toast.success("Logged out successfully.");
 
             navigate("/login", { replace: true });
+
             setLoggingOut(false);
         }
     };
 
     const displayName = authUser?.name || "User";
-    const displayRole = roleLabels[authUser?.role] || "Restaurant User";
+
+    const displayRole =
+        roleLabels[authUser?.role] || "Restaurant User";
+
+    // ==========================================
+    // UI
+    // ==========================================
 
     return (
         <header className="top-navbar">
+
             <div className="navbar-heading">
                 <h2>{title}</h2>
                 <p>{subtitle}</p>
@@ -581,6 +670,7 @@ function Navbar({
 
                     {searchOpen && (
                         <div className="navbar-dropdown search-dropdown">
+
                             <div className="dropdown-heading">
                                 <span>QUICK SEARCH</span>
                                 <small>{results.length} results</small>
@@ -637,7 +727,9 @@ function Navbar({
 
                             {unreadCount > 0 && (
                                 <span className="notification-count">
-                                    {unreadCount > 99 ? "99+" : unreadCount}
+                                    {unreadCount > 99
+                                        ? "99+"
+                                        : unreadCount}
                                 </span>
                             )}
                         </button>
@@ -679,6 +771,7 @@ function Navbar({
                                 {/* ACTIONS */}
                                 {notifications.length > 0 && (
                                     <div className="notification-actions">
+
                                         <button
                                             type="button"
                                             onClick={markAllAsRead}
@@ -698,6 +791,7 @@ function Navbar({
 
                                 {/* NOTIFICATION LIST */}
                                 <div className="notification-list">
+
                                     {filteredNotifications.length > 0 ? (
                                         filteredNotifications.map((item) => (
                                             <button
@@ -723,7 +817,9 @@ function Navbar({
 
                                                     <small>
                                                         <Clock size={12} />
-                                                        {getTimeLabel(item.createdAt)}
+                                                        {getTimeLabel(
+                                                            item.createdAt
+                                                        )}
                                                         {" · "}
                                                         {item.category}
                                                     </small>
@@ -745,7 +841,9 @@ function Navbar({
                                 <button
                                     type="button"
                                     className="notification-footer"
-                                    onClick={() => openPage("/admin/orders")}
+                                    onClick={() =>
+                                        openPage("/admin/orders")
+                                    }
                                 >
                                     View Orders
                                 </button>
@@ -755,7 +853,10 @@ function Navbar({
                 )}
 
                 {/* USER PROFILE */}
-                <div className="navbar-dropdown-wrapper" ref={profileRef}>
+                <div
+                    className="navbar-dropdown-wrapper"
+                    ref={profileRef}
+                >
                     <button
                         type="button"
                         className="admin-profile profile-trigger"
@@ -783,6 +884,7 @@ function Navbar({
 
                     {profileOpen && (
                         <div className="navbar-dropdown profile-dropdown">
+
                             <div className="profile-dropdown-header">
                                 <UserCircle size={38} />
 
@@ -810,12 +912,15 @@ function Navbar({
                                     disabled={loggingOut}
                                 >
                                     <LogOut size={17} />
-                                    {loggingOut ? "Logging out..." : "Logout"}
+                                    {loggingOut
+                                        ? "Logging out..."
+                                        : "Logout"}
                                 </button>
                             </div>
                         </div>
                     )}
                 </div>
+
             </div>
         </header>
     );

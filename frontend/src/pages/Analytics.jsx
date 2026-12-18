@@ -11,7 +11,6 @@ import {
 import toast from "react-hot-toast";
 import api from "../services/api";
 import "./css/Analytics.css";
-import PageLoader from "../components/PageLoader";
 
 /* ---------- Helpers ---------- */
 
@@ -290,11 +289,8 @@ function Analytics() {
 
     /* ---------- Loading ---------- */
 
-    if (loading && !analytics) {
-        return (
-            <PageLoader text="Loading analytics..." />
-        );
-    }
+    // Data aave tya sudhi khali (loader nathi)
+    if (loading && !analytics) return null;
 
     /* ---------- UI ---------- */
 

@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 
 import "./css/MenuManagement.css";
-import PageLoader from "./PageLoader";
 
 function MenuManagement() {
     // FOOD CATEGORY STATES
@@ -195,12 +194,6 @@ function MenuManagement() {
     ).length;
 
     // LOADING UI
-    if (loading) {
-        return (
-            <PageLoader text="Loading your menu..." />
-        );
-    }
-
     // MAIN UI
     return (
         <div className="menu-management">

@@ -15,7 +15,6 @@ import toast from "react-hot-toast";
 
 import api, { errorMessage } from "../services/api";
 import "./css/ExtraItems.css";
-import PageLoader from "../components/PageLoader";
 
 const initialForm = {
     name: "",
@@ -147,10 +146,6 @@ function ExtraItems() {
     const availableCount = items.filter(
         (item) => item.is_available
     ).length;
-
-    if (loading) {
-        return <PageLoader text="Loading extra items..." />;
-    }
 
     return (
         <div className="extra-items-page">

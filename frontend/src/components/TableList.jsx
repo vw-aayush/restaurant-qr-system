@@ -70,7 +70,7 @@ function TableList({
                             </td>
 
                             <td>
-                                {formatDate(table.qr_created_at)}
+                                {formatDate(table.qr_created_at || table.created_at)}
                             </td>
 
                             <td>

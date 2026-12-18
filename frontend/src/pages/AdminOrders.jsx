@@ -25,7 +25,6 @@ import {
 
 import api from "../services/api";
 import "./css/AdminOrders.css";
-import PageLoader from "../components/PageLoader";
 
 
 const STATUS_FILTERS = [
@@ -439,12 +438,6 @@ function AdminOrders() {
             setDeletingId(null);
         }
     };
-
-    if (loading) {
-        return (
-            <PageLoader text="Loading orders..." />
-        );
-    }
 
     return (
         <div className="admin-orders">

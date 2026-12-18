@@ -15,7 +15,6 @@ import {
 
 import "./css/StaffManagement.css";
 import api from "../services/api";
-import PageLoader from "../components/PageLoader";
 
 function StaffManagement() {
     const [staff, setStaff] = useState([]);
@@ -267,10 +266,6 @@ function StaffManagement() {
     ).length;
 
     const inactiveStaff = totalStaff - activeStaff;
-
-    if (loading && staff.length === 0) {
-        return <PageLoader text="Loading staff..." />;
-    }
 
     return (
         <div className="staff-page staff-page-unified">

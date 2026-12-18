@@ -12,6 +12,13 @@ class RestaurantTable extends Model
         'table_name',
         'qr_token',
         'status',
+        'qr_created_at',
+        'qr_regenerated_at',
+    ];
+
+    protected $casts = [
+        'qr_created_at' => 'datetime',
+        'qr_regenerated_at' => 'datetime',
     ];
 
     public function sessions(): HasMany

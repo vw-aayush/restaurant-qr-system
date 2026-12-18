@@ -688,7 +688,9 @@ const CustomerOrderTracking = () => {
                 </section>
 
                 {/* Add More Items */}
-                {orderToken && status !== "cancelled" && (
+                {orderToken &&
+                    status !== "cancelled" &&
+                    order.payment_status !== "paid" && (
                     <div className="tracking-footer-action">
                         <Link
                             to={`/menu/${orderToken}`}

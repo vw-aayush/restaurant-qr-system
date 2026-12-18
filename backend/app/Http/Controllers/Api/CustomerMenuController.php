@@ -6,10 +6,18 @@ use App\Http\Controllers\Controller;
 use App\Models\RestaurantTable;
 use App\Models\FoodCategory;
 use App\Models\ExtraItem;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class CustomerMenuController extends Controller
 {
+    public function showByToken(Request $request)
+    {
+        $data = $request->validate(['token' => 'required|string|max:64']);
+
+        return $this->show($data['token']);
+    }
+
     public function show($token)
     {
         // Find active restaurant table

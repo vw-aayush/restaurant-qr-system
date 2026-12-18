@@ -19,7 +19,7 @@ function RoleProtectedRoute({ allowedRoles = [] }) {
     if (!allowedRoles.includes(user.role)) {
         const redirects = {
             admin: "/",
-            kitchen_staff: "/kitchen",
+            kitchen_staff: "/login",
             staff: "/login",
         };
 

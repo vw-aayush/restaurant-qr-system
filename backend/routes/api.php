@@ -55,6 +55,8 @@ Route::get('/test', function () {
 // ==========================================
 
 Route::get('/customer/menu/{token}', [CustomerMenuController::class, 'show']);
+// Token URL ma nahi, request body ma jay (logs ma token na dekhay)
+Route::post('/customer/menu', [CustomerMenuController::class, 'showByToken']);
 
 
 // ==========================================

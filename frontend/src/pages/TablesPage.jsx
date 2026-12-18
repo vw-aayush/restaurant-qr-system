@@ -20,7 +20,6 @@ import api, { API_URL, errorMessage } from "../services/api";
 import TableList from "../components/TableList";
 import TableForm from "../components/TableForm";
 import ConfirmDialog from "../components/ConfirmDialog";
-import PageLoader from "../components/PageLoader";
 
 function formatDate(date) {
     if (!date) return "Never";
@@ -342,10 +341,6 @@ function TablesPage() {
         (table) => Boolean(table.status)
     ).length;
 
-    if (loading) {
-        return <PageLoader text="Loading tables..." />;
-    }
-
     return (
         <>
             {/* Page Heading */}
@@ -560,7 +555,10 @@ function TablesPage() {
                                 <div className="qr-detail-item">
                                     <span>QR Created</span>
                                     <strong>
-                                        {formatDate(selectedTable.qr_created_at)}
+                                        {formatDate(
+                                            selectedTable.qr_created_at ||
+                                                selectedTable.created_at
+                                        )}
                                     </strong>
                                 </div>
 
