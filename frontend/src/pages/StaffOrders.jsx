@@ -35,7 +35,6 @@ import {
 import "./css/StaffOrders.css";
 import PageLoader from "../components/PageLoader";
 
-const REFRESH_MS = 5000;
 
 const FILTERS = [
     { key: "ready", label: "Staff Orders", icon: ClipboardList },
@@ -131,17 +130,10 @@ function StaffOrders() {
         }
     }, []);
 
-    // INITIAL LOAD + AUTO REFRESH
+    // INITIAL LOAD (use the Refresh button to update)
     useEffect(() => {
         fetchOrders(true);
         fetchPaymentSessions();
-
-        const interval = setInterval(() => {
-            fetchOrders(false);
-            fetchPaymentSessions();
-        }, REFRESH_MS);
-
-        return () => clearInterval(interval);
     }, [fetchOrders, fetchPaymentSessions]);
 
     // READY ORDERS

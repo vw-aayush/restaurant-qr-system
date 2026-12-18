@@ -27,7 +27,6 @@ import api from "../services/api";
 import "./css/AdminOrders.css";
 import PageLoader from "../components/PageLoader";
 
-const REFRESH_MS = 5000;
 
 const STATUS_FILTERS = [
     { key: "all", label: "All" },
@@ -198,15 +197,9 @@ function AdminOrders() {
         }
     };
 
-    // Auto refresh
+    // Load once (use the Refresh button to update)
     useEffect(() => {
         fetchOrders();
-
-        const interval = setInterval(() => {
-            fetchOrders();
-        }, REFRESH_MS);
-
-        return () => clearInterval(interval);
     }, [fetchOrders]);
 
     const visibleOrders =

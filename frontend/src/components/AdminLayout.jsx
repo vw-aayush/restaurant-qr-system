@@ -87,7 +87,7 @@ function AdminLayout() {
     const details = pageDetails[key] || pageDetails.dashboard;
 
     // Orders data
-    const ordersState = useOrders(10000);
+    const ordersState = useOrders();
     const { orders = [], lastUpdated } = ordersState;
 
     const pendingCount = unseenOrderIds.length;

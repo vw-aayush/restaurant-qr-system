@@ -23,7 +23,6 @@ import api from "../services/api";
 import "./css/KitchenDisplay.css";
 import PageLoader from "../components/PageLoader";
 
-const REFRESH_MS = 5000;
 
 const STATUS_FLOW = {
     pending: {
@@ -190,15 +189,9 @@ function KitchenDisplay() {
         }
     };
 
-    // AUTO REFRESH
+    // LOAD ONCE (use the Refresh button to update)
     useEffect(() => {
         fetchOrders();
-
-        const interval = setInterval(() => {
-            fetchOrders();
-        }, REFRESH_MS);
-
-        return () => clearInterval(interval);
     }, [fetchOrders]);
 
     // NORMALIZE ORDERS

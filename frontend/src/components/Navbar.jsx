@@ -455,14 +455,11 @@ function Navbar({
             addNotifications(newNotifications);
         };
 
-        // Initial fetch establishes baseline; later fetches detect changes.
+        // Runs once when the page opens (no automatic refresh).
         checkNotifications();
-
-        const interval = setInterval(checkNotifications, 10000);
 
         return () => {
             active = false;
-            clearInterval(interval);
         };
     }, [authUser?.role]);
 

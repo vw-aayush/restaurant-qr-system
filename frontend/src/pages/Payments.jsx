@@ -32,7 +32,6 @@ import { formatMoney, formatDateTime } from "../utils/paymentFormat";
 import "./css/Payments.css";
 import PageLoader from "../components/PageLoader";
 
-const AUTO_REFRESH_MS = 10000;
 
 function getToday() {
     const date = new Date();
@@ -150,23 +149,6 @@ function Payments() {
     useEffect(() => {
         fetchAllData();
     }, [fetchAllData]);
-
-    // AUTO REFRESH (admin sees staff payments without pressing refresh)
-    useEffect(() => {
-        const interval = setInterval(async () => {
-            try {
-                await Promise.all([
-                    fetchPayments(),
-                    fetchSummary(),
-                    fetchPendingSessions(),
-                ]);
-            } catch (error) {
-                console.error("Auto refresh error:", error);
-            }
-        }, AUTO_REFRESH_MS);
-
-        return () => clearInterval(interval);
-    }, [fetchPayments, fetchSummary, fetchPendingSessions]);
 
     // SEARCH FILTER
     const filteredPayments = useMemo(() => {

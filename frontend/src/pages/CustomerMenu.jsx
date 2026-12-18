@@ -23,7 +23,6 @@ import {
 } from "lucide-react";
 
 import api, { errorMessage, imageUrl } from "../services/api";
-import usePolling from "../hooks/usePolling";
 import { money, STATUS } from "../utils/orders";
 import { store, KEYS, rememberOrder } from "../utils/storage";
 import "./css/CustomerMenu.css";
@@ -96,9 +95,6 @@ function CustomerMenu() {
         loadMenu(false);
         store.set(KEYS.table, token);
     }, [loadMenu, token]);
-
-    // Refresh menu availability
-    usePolling(() => loadMenu(true), 60000, !!menu);
 
     // Load recent customer orders
     useEffect(() => {

@@ -130,15 +130,9 @@ const CustomerOrderTracking = () => {
         }
     }, [trackingToken]);
 
-    // Refresh order status every 5 seconds
+    // Load once; customer can press Refresh to update
     useEffect(() => {
         fetchOrder(true);
-
-        const refreshInterval = setInterval(() => {
-            fetchOrder(false);
-        }, 5000);
-
-        return () => clearInterval(refreshInterval);
     }, [fetchOrder]);
 
     // Update countdown every second
@@ -707,10 +701,14 @@ const CustomerOrderTracking = () => {
                 )}
 
                 <div className="tracking-footer-note">
-                    <RefreshCw size={14} />
-                    <span>
-                        Order status refreshes every 5 seconds.
-                    </span>
+                    <button
+                        type="button"
+                        className="tracking-add-button"
+                        onClick={() => fetchOrder(false)}
+                    >
+                        <RefreshCw size={14} />
+                        Refresh order status
+                    </button>
                 </div>
 
                 {lastUpdated && (

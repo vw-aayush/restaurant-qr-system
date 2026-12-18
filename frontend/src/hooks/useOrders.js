@@ -1,12 +1,11 @@
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 
 import api, { errorMessage } from "../services/api";
-import usePolling from "./usePolling";
 
-// Loads all orders, keeps them fresh, and exposes a status updater.
-export default function useOrders(intervalMs = 10000) {
+// Loads all orders once (no automatic refresh), and exposes a status updater.
+export default function useOrders() {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
@@ -39,8 +38,10 @@ export default function useOrders(intervalMs = 10000) {
         }
     }, []);
 
-    // Automatically refresh orders
-    usePolling(refresh, intervalMs);
+    // Load once when the panel opens
+    useEffect(() => {
+        refresh();
+    }, [refresh]);
 
     // Update order status
     const updateStatus = useCallback(
